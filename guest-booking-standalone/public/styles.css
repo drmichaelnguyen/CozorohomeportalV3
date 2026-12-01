@@ -92,25 +92,37 @@ h1 {
   max-width: 36rem;
 }
 
-.hero-login-link {
+.hero-login-link,
+button.hero-login-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: fit-content;
   min-height: 2.75rem;
   padding: 0.65rem 1.15rem;
+  border: 0;
   border-radius: 999px;
   background: linear-gradient(135deg, #126154, #0d4a40);
   color: #fff;
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
   box-shadow: 0 10px 24px rgba(18, 97, 84, 0.22);
 }
 
 .hero-login-link:hover,
-.hero-login-link:focus-visible {
+.hero-login-link:focus-visible,
+button.hero-login-link:hover,
+button.hero-login-link:focus-visible {
   filter: brightness(1.05);
   outline: none;
+}
+
+.hero-signed-in {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
 }
 
 .hero-login-note {
@@ -118,6 +130,37 @@ h1 {
   color: rgba(31, 47, 51, 0.72);
   font-size: 0.92rem;
   line-height: 1.45;
+}
+
+.my-bookings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.my-bookings-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.my-booking-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff, #f7f2ea);
+}
+
+.my-booking-meta {
+  display: grid;
+  gap: 0.2rem;
+  text-align: right;
+  font-weight: 700;
 }
 
 .hero-pills,

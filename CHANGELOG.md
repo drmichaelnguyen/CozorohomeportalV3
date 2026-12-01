@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.0.9] - 2026-12-01
+
+- **Hostel login flow**: Homepage CTA is simply **Log in**. After password sign-in, previous bookings appear in a collapsed section and returning guests can book again without email re-verification. New guests still verify once in Step 4.
+
 ## [4.0.8] - 2026-12-01
 
 - **Hostel login discoverability**: Hostel homepage shows a clear **Log in to manage your booking** link in the hero. Step 4 now separates returning-guest password sign-in from new-guest email verification so the password field is always visible once that step opens. Expired saved sessions are cleared on load / failed checkout so sign-in stays available.
