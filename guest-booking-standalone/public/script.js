@@ -326,47 +326,48 @@ function collectRecentGuestProfile() {
   };
 }
 
-function applyRecentGuestProfile(profile) {
+function applyRecentGuestProfile(profile, options = {}) {
+  const force = options.force === true;
   if (!profile || typeof profile !== "object") {
     state.recentGuestProfileLoaded = true;
     return;
   }
 
-  if (!els.guestName.value.trim() && profile.guestName) {
+  if ((force || !els.guestName.value.trim()) && profile.guestName) {
     els.guestName.value = profile.guestName;
   }
 
-  if (!els.guestEmail.value.trim() && profile.guestEmail) {
+  if ((force || !els.guestEmail.value.trim()) && profile.guestEmail) {
     els.guestEmail.value = profile.guestEmail;
   }
 
-  if (!els.guestPhone.value.trim() && profile.guestPhone) {
+  if ((force || !els.guestPhone.value.trim()) && profile.guestPhone) {
     els.guestPhone.value = profile.guestPhone;
   }
 
-  if (!els.notes.value.trim() && profile.notes) {
+  if ((force || !els.notes.value.trim()) && profile.notes) {
     els.notes.value = profile.notes;
   }
 
-  if (!els.authEmail.value.trim() && profile.guestEmail) {
+  if ((force || !els.authEmail.value.trim()) && profile.guestEmail) {
     els.authEmail.value = profile.guestEmail;
   }
 
-  if (profile.cancellationPolicy) {
+  if (force || profile.cancellationPolicy) {
     els.cancellationPolicy.value = normalizeCancellationPolicy(profile.cancellationPolicy);
   }
 
-  if (!els.isVietnamese.value && typeof profile.isVietnamese === "boolean") {
+  if ((force || !els.isVietnamese.value) && typeof profile.isVietnamese === "boolean") {
     els.isVietnamese.value = profile.isVietnamese ? "yes" : "no";
   }
 
-  if (!els.bioSex.value && profile.bioSex) {
+  if ((force || !els.bioSex.value) && profile.bioSex) {
     els.bioSex.value = profile.bioSex;
   }
 
   syncBranchMode();
 
-  if (!els.branchId.value && profile.branchId) {
+  if ((force || !els.branchId.value) && profile.branchId) {
     els.branchId.value = profile.branchId;
     syncBranchMode();
   }
@@ -376,7 +377,7 @@ function applyRecentGuestProfile(profile) {
   syncAuthUi();
 }
 
-async function loadRecentGuestProfile() {
+async function loadRecentGuestProfile(options = {}) {
   try {
     const params = new URLSearchParams();
     if (state.authEmail && state.authToken) {
@@ -388,7 +389,7 @@ async function loadRecentGuestProfile() {
     if (!response.ok) {
       throw new Error(data.error || "Unable to load recent guest profile.");
     }
-    applyRecentGuestProfile(data.profile || null);
+    applyRecentGuestProfile(data.profile || null, options);
   } catch {
     state.recentGuestProfileLoaded = true;
   }
@@ -479,7 +480,7 @@ function syncAuthUi() {
   updateWizardUi();
 }
 
-function persistAuthSession(email, token, mode = "verification") {
+function persistAuthSession(email, token, mode = "verification", options = {}) {
   state.authEmail = email;
   state.authToken = token;
   state.authMode = mode;
@@ -489,7 +490,9 @@ function persistAuthSession(email, token, mode = "verification") {
   els.authEmail.value = email;
   els.guestEmail.value = email;
   syncAuthUi();
-  scheduleRecentGuestProfileSave(0);
+  if (options.scheduleProfileSave !== false) {
+    scheduleRecentGuestProfileSave(0);
+  }
 }
 
 function clearAuthSession() {
@@ -1136,7 +1139,8 @@ async function createGuestAccountPassword() {
     if (!response.ok) {
       throw new Error(data.error || "Unable to create account.");
     }
-    persistAuthSession(data.email, data.token, "account");
+    persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
+    await loadRecentGuestProfile({ force: true });
     els.accountPassword.value = "";
     els.accountPasswordConfirm.value = "";
     setAccountMessage("accountCreatedSignedIn");
@@ -1166,7 +1170,8 @@ async function signInWithPassword() {
     if (!response.ok) {
       throw new Error(data.error || "Unable to sign in.");
     }
-    persistAuthSession(data.email, data.token, "account");
+    persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
+    await loadRecentGuestProfile({ force: true });
     els.accountPasswordConfirm.value = "";
     setAccountMessage("signedInPassword");
   } catch (error) {
