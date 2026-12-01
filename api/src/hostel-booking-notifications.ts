@@ -206,7 +206,13 @@ function buildGuestConfirmedEmail(payload: HostelBookingNotifyPayload) {
         "Please sign in and change your password after first login.",
         PORTAL_APP_URL
       ].join("\n")
-    : "";
+    : [
+        "",
+        "Portal login:",
+        `Email: ${normalizeEmail(payload.guestEmail)}`,
+        "Use your existing CozoroHome password to sign in.",
+        PORTAL_APP_URL
+      ].join("\n");
 
   return {
     subject: `CozoroHome hostel booking confirmed — ${payload.bookingId}`,

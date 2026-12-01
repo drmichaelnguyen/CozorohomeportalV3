@@ -15754,9 +15754,15 @@ export function ManagerClient({
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ actorEmail: normalizedEmail, branch: stConfirmDialog.branch, bed: stConfirmDialog.bed })
                     });
-                    const data = (await res.json()) as { ok?: boolean; error?: string; contractCode?: string; initialPassword?: string };
+                    const data = (await res.json()) as { ok?: boolean; error?: string; contractCode?: string; initialPassword?: string | null; usedExistingPassword?: boolean };
                     if (!res.ok) throw new Error(data.error ?? "Failed to import");
-                    setStConfirmDialog({ ...stConfirmDialog, saving: false, result: `✓ Imported as ${data.contractCode ?? ""}. Initial password: ${data.initialPassword ?? "phone number"}` });
+                    setStConfirmDialog({
+                      ...stConfirmDialog,
+                      saving: false,
+                      result: data.usedExistingPassword
+                        ? `✓ Imported as ${data.contractCode ?? ""}. Existing portal password preserved.`
+                        : `✓ Imported as ${data.contractCode ?? ""}. Initial password: ${data.initialPassword ?? "phone number"}`
+                    });
                     // Refresh pending bookings
                     setStPendingBookings(null);
                     void (async () => {
@@ -15895,9 +15901,15 @@ export function ManagerClient({
                         notes: stAddDialog.notes,
                       })
                     });
-                    const data = (await res.json()) as { ok?: boolean; error?: string; contractCode?: string; initialPassword?: string };
+                    const data = (await res.json()) as { ok?: boolean; error?: string; contractCode?: string; initialPassword?: string | null; usedExistingPassword?: boolean };
                     if (!res.ok) throw new Error(data.error ?? "Failed");
-                    setStAddDialog({ ...stAddDialog, saving: false, result: `✓ Added as ${data.contractCode ?? ""}. Initial password: ${data.initialPassword ?? "phone digits"}` });
+                    setStAddDialog({
+                      ...stAddDialog,
+                      saving: false,
+                      result: data.usedExistingPassword
+                        ? `✓ Added as ${data.contractCode ?? ""}. Existing portal password preserved.`
+                        : `✓ Added as ${data.contractCode ?? ""}. Initial password: ${data.initialPassword ?? "phone digits"}`
+                    });
                     setStGuests(null);
                   } catch (err) {
                     setStAddDialog({ ...stAddDialog, saving: false, result: err instanceof Error ? err.message : "Failed to add guest" });

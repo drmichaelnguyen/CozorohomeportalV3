@@ -97,6 +97,87 @@ async function writeAuthFile(file: PortalAuthFile) {
   await writeFile(authFilePath, JSON.stringify(file, null, 2), "utf8");
 }
 
+async function getStoredPasswordRecord(email: string) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) {
+    return null;
+  }
+
+  const authFile = await ensureAuthFile();
+  return authFile.records.find((record) => normalizeEmail(record.email) === normalizedEmail) ?? null;
+}
+
+export async function hasStoredPortalPassword(email: string) {
+  return Boolean(await getStoredPasswordRecord(email));
+}
+
+export async function createPortalPassword(input: {
+  email: string;
+  password: string;
+  mustChangePassword?: boolean;
+}) {
+  const email = normalizeEmail(input.email);
+  const password = input.password.trim();
+
+  if (!email) {
+    throw new Error("A valid email is required.");
+  }
+
+  if (!password) {
+    throw new Error("A password is required.");
+  }
+
+  const existingRecord = await getStoredPasswordRecord(email);
+  if (existingRecord) {
+    throw new Error("A password already exists for this email.");
+  }
+
+  await upsertStoredPassword(email, password, {
+    mustChangePassword: input.mustChangePassword ?? false
+  });
+
+  return {
+    ok: true,
+    createdPassword: true,
+    mustChangePassword: input.mustChangePassword ?? false
+  };
+}
+
+export async function verifyStoredPortalPassword(input: {
+  email: string;
+  password: string;
+}) {
+  const email = normalizeEmail(input.email);
+  const password = input.password.trim();
+
+  if (!email) {
+    throw new Error("A valid email is required.");
+  }
+
+  if (!password) {
+    throw new Error("A password is required.");
+  }
+
+  const existingRecord = await getStoredPasswordRecord(email);
+  if (!existingRecord) {
+    throw new Error("No password has been created for this email yet.");
+  }
+
+  const incomingHash = Buffer.from(hashPassword(password, existingRecord.salt), "hex");
+  const storedHash = Buffer.from(existingRecord.passwordHash, "hex");
+  const matches =
+    incomingHash.length === storedHash.length && timingSafeEqual(incomingHash, storedHash);
+
+  if (!matches) {
+    throw new Error("Incorrect password for this email.");
+  }
+
+  return {
+    email,
+    mustChangePassword: existingRecord.mustChangePassword
+  };
+}
+
 export async function upsertStoredPassword(email: string, nextPassword: string, options?: { mustChangePassword?: boolean }) {
   const authFile = await ensureAuthFile();
   const existingRecord = authFile.records.find((record) => normalizeEmail(record.email) === email) ?? null;
@@ -196,19 +277,12 @@ export async function loginWithPortalPassword(input: { email: string; password: 
     };
   }
 
-  const incomingHash = Buffer.from(hashPassword(password, existingRecord.salt), "hex");
-  const storedHash = Buffer.from(existingRecord.passwordHash, "hex");
-  const matches =
-    incomingHash.length === storedHash.length && timingSafeEqual(incomingHash, storedHash);
-
-  if (!matches) {
-    throw new Error("Incorrect password for this email.");
-  }
+  const verified = await verifyStoredPortalPassword({ email, password });
 
   return {
     ...resolution,
     createdPassword: false,
-    mustChangePassword: existingRecord.mustChangePassword
+    mustChangePassword: verified.mustChangePassword
   };
 }
 

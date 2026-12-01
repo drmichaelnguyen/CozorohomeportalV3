@@ -70,7 +70,16 @@ import {
   updateSelfName,
   upsertStaffAccess
 } from "./staff-access.js";
-import { adminSetPortalPassword, changePortalPassword, loginWithPortalPassword, setPortalPassword, upsertStoredPassword } from "./portal-auth.js";
+import {
+  adminSetPortalPassword,
+  changePortalPassword,
+  createPortalPassword,
+  hasStoredPortalPassword,
+  loginWithPortalPassword,
+  setPortalPassword,
+  upsertStoredPassword,
+  verifyStoredPortalPassword
+} from "./portal-auth.js";
 import { confirmPortalPasswordReset, requestPortalPasswordReset } from "./portal-password-reset.js";
 import { getAccountLockOverride, setAccountLockOverride } from "./account-lock-overrides.js";
 import { getClientGroupContext, getGroupMessages, markGroupRead, postGroupMessage } from "./group-support.js";
@@ -10694,6 +10703,50 @@ app.post("/internal/guest-auth/send-code", async (req, res) => {
   }
 });
 
+app.post("/internal/hostel-account/create", async (req, res) => {
+  if (!isAuthorizedInternalRequest(req)) {
+    return res.status(403).json({ error: "Unauthorized" });
+  }
+
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  const password = String(req.body?.password ?? "");
+
+  if (!email || !password) {
+    return res.status(400).json({ error: "email and password are required" });
+  }
+
+  try {
+    const result = await createPortalPassword({
+      email,
+      password,
+      mustChangePassword: false
+    });
+    return res.status(201).json({ email, ...result });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Unable to create account" });
+  }
+});
+
+app.post("/internal/hostel-account/login", async (req, res) => {
+  if (!isAuthorizedInternalRequest(req)) {
+    return res.status(403).json({ error: "Unauthorized" });
+  }
+
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  const password = String(req.body?.password ?? "");
+
+  if (!email || !password) {
+    return res.status(400).json({ error: "email and password are required" });
+  }
+
+  try {
+    const result = await verifyStoredPortalPassword({ email, password });
+    return res.json({ ok: true, email, mustChangePassword: result.mustChangePassword });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : "Unable to sign in" });
+  }
+});
+
 app.get("/api/public/prospect-assistant/settings", async (_request, response) => {
   try {
     const settings = await getProspectAssistantPublicSettings();
@@ -11981,9 +12034,12 @@ app.post("/manager/short-term/bookings/:id/confirm", async (request, response) =
       reason: "hostel-short-term-excluded"
     });
 
-    // Create portal auth with phone digits as initial password
+    const normalizedEmail = booking.email.trim().toLowerCase();
+    const hasExistingPassword = await hasStoredPortalPassword(normalizedEmail);
     const initialPassword = (booking.phone ?? "").replace(/\D+/g, "") || "cozoro2024";
-    await upsertStoredPassword(booking.email.trim().toLowerCase(), initialPassword, { mustChangePassword: true });
+    if (!hasExistingPassword) {
+      await upsertStoredPassword(normalizedEmail, initialPassword, { mustChangePassword: true });
+    }
 
     await addImportedId(bookingId);
 
@@ -12001,14 +12057,19 @@ app.post("/manager/short-term/bookings/:id/confirm", async (request, response) =
         currency: "VND",
         paymentStatus: booking.paymentStatus,
         status: "CONFIRMED",
-        initialPassword,
+        ...(hasExistingPassword ? {} : { initialPassword }),
         actorEmail
       });
     } catch (notifyError) {
       console.error("[manager/short-term/bookings/confirm] Confirm notify failed", notifyError);
     }
 
-    return response.json({ ok: true, contractCode: `SHORTTERM-${bookingId}`, initialPassword });
+    return response.json({
+      ok: true,
+      contractCode: `SHORTTERM-${bookingId}`,
+      initialPassword: hasExistingPassword ? null : initialPassword,
+      usedExistingPassword: hasExistingPassword
+    });
   } catch (error) {
     return response.status(500).json({ error: error instanceof Error ? error.message : "Failed to confirm booking" });
   }
@@ -12047,10 +12108,19 @@ app.post("/manager/short-term/bookings", async (request, response) => {
     await purgeResidentCleaningSchedule(email.trim().toLowerCase(), {
       reason: "hostel-short-term-excluded"
     });
+    const normalizedEmail = email.trim().toLowerCase();
+    const hasExistingPassword = await hasStoredPortalPassword(normalizedEmail);
     const initialPassword = phone.replace(/\D+/g, "") || "cozoro2024";
-    await upsertStoredPassword(email.trim().toLowerCase(), initialPassword, { mustChangePassword: true });
+    if (!hasExistingPassword) {
+      await upsertStoredPassword(normalizedEmail, initialPassword, { mustChangePassword: true });
+    }
     await addImportedId(bookingId);
-    return response.json({ ok: true, contractCode: `SHORTTERM-${bookingId}`, initialPassword });
+    return response.json({
+      ok: true,
+      contractCode: `SHORTTERM-${bookingId}`,
+      initialPassword: hasExistingPassword ? null : initialPassword,
+      usedExistingPassword: hasExistingPassword
+    });
   } catch (error) {
     return response.status(500).json({ error: error instanceof Error ? error.message : "Failed to add hostel guest" });
   }

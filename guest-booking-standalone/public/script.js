@@ -378,7 +378,12 @@ function applyRecentGuestProfile(profile) {
 
 async function loadRecentGuestProfile() {
   try {
-    const response = await fetch("/api/recent-guest-profile");
+    const params = new URLSearchParams();
+    if (state.authEmail && state.authToken) {
+      params.set("authEmail", state.authEmail);
+      params.set("authToken", state.authToken);
+    }
+    const response = await fetch(`/api/recent-guest-profile${params.toString() ? `?${params.toString()}` : ""}`);
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || "Unable to load recent guest profile.");
@@ -396,7 +401,11 @@ async function persistRecentGuestProfile() {
     await fetch("/api/recent-guest-profile", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(profile)
+      body: JSON.stringify({
+        ...profile,
+        authEmail: state.authEmail || "",
+        authToken: state.authToken || ""
+      })
     });
   } catch {
     // Autofill is a convenience feature; ignore save failures.
@@ -421,7 +430,7 @@ function getAuthEmail() {
 function hasValidBookingSession() {
   const authEmail = getAuthEmail();
   return Boolean(
-    state.authMode === "account" &&
+    (state.authMode === "account" || state.authMode === "verification") &&
     state.authToken &&
     state.authEmail &&
     authEmail &&
@@ -441,7 +450,7 @@ function syncAuthUi() {
 
   const verified = hasValidBookingSession();
   els.bookBtn.disabled = false;
-  els.bookBtn.title = verified ? "Proceed to Stripe checkout" : "Complete email verification and account sign-in before booking";
+  els.bookBtn.title = verified ? "Proceed to Stripe checkout" : "Complete email verification before booking";
   if (verified) {
     els.authCard.classList.remove("validation-target-invalid");
   }
@@ -452,11 +461,13 @@ function syncAuthUi() {
   }
 
   if (verified) {
-    setAuthMessage("signedInAs", { email: state.authEmail });
-    setAccountMessage("");
-  } else if (state.authToken && state.authEmail) {
-    setAuthMessage("verifiedEmail", { email: state.authEmail });
-    setAccountMessage("accountSetupMsg");
+    if (state.authMode === "account") {
+      setAuthMessage("signedInAs", { email: state.authEmail });
+      setAccountMessage("");
+    } else {
+      setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
+      setAccountMessage("accountSetupMsg");
+    }
   } else if (state.authEmail) {
     setAuthMessage("emailNotVerified", { email: state.authEmail });
     setAccountMessage("");
