@@ -435,6 +435,10 @@ async function loadRecentGuestProfile(options = {}) {
   } catch {
     state.recentGuestProfileLoaded = true;
   }
+
+  // Profile autofill (after Log in) can unlock nationality/sex/branch after the first
+  // availability fetch already exited early — reload beds so booking can continue.
+  await loadAvailability();
 }
 
 async function persistRecentGuestProfile() {
