@@ -2390,7 +2390,17 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async
 });
 
 app.use(express.json({ limit: "15mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(
+  express.static(path.join(__dirname, "public"), {
+    setHeaders(res, filePath) {
+      // Hostel HTML/JS/CSS change often with booking UX; avoid long browser caches that
+      // leave visitors on stale translations.js (raw i18n keys like heroLoginLink).
+      if (/\.(?:html?|js|css)$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      }
+    }
+  })
+);
 
 app.post("/api/donation-coupon/quote", async (req, res) => {
   const code = String(req.body?.code || "").trim();

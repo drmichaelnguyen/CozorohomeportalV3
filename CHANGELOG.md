@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.0.10] - 2026-12-01
+
+- **Hostel static cache bust**: Serve hostel HTML/JS/CSS with `no-cache` and versioned asset URLs (`?v=4.0.10`) so browsers do not keep stale `translations.js` and show raw keys like `heroLoginLink` after a deploy.
+
 ## [4.0.9] - 2026-12-01
 
 - **Hostel login flow**: Homepage CTA is simply **Log in**. After password sign-in, previous bookings appear in a collapsed section and returning guests can book again without email re-verification. New guests still verify once in Step 4.
