@@ -28,6 +28,7 @@ const state = {
 };
 
 let recentGuestProfileSaveTimer = null;
+let promoQuoteRequestId = 0;
 
 const els = {
   authEmail: document.getElementById("authEmail"),
@@ -1879,9 +1880,13 @@ async function refreshDonationCoupon() {
 }
 
 async function refreshPromoCode() {
+  const requestId = ++promoQuoteRequestId;
   const code = els.promoCode ? String(els.promoCode.value || "").trim() : "";
   const donationCode = els.donationCouponCode ? String(els.donationCouponCode.value || "").trim() : "";
+  const isLatestQuote = () => requestId === promoQuoteRequestId;
+
   if (!code) {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = "";
@@ -1890,6 +1895,7 @@ async function refreshPromoCode() {
     return;
   }
   if (donationCode) {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = window.t("promoOrDonationOnly");
@@ -1899,6 +1905,8 @@ async function refreshPromoCode() {
   }
   try {
     const bed = getSelectedBedDetails();
+    const quotedBedNumber = bed?.bedNumber ?? state.selectedBed ?? null;
+    const quotedCode = code;
     const priorValid = state.promoCodeValid;
     const priorDiscount = state.promoDiscountVnd;
     state.promoCodeValid = false;
@@ -1919,12 +1927,15 @@ async function refreshPromoCode() {
         code,
         nights,
         branchId: state.branchId,
-        bedNumber: bed?.bedNumber ?? state.selectedBed ?? undefined,
+        bedNumber: quotedBedNumber ?? undefined,
         nightlyRates,
         staySubtotalVnd: preview ? Math.max(0, Math.round(preview.stayTotal)) : undefined
       })
     });
     const data = await response.json().catch(() => ({}));
+    if (!isLatestQuote()) return;
+    const currentCode = els.promoCode ? String(els.promoCode.value || "").trim() : "";
+    if (currentCode !== quotedCode || state.selectedBed !== quotedBedNumber) return;
     state.promoCodeValid = response.ok && data.ok === true && Number(data.discountVnd) > 0;
     state.promoDiscountVnd = state.promoCodeValid ? Math.max(0, Number(data.discountVnd) || 0) : 0;
     if (els.promoCodeStatus) {
@@ -1933,10 +1944,12 @@ async function refreshPromoCode() {
         : data.error || window.t("promoCodeInvalid");
     }
   } catch {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = window.t("promoCodeInvalid");
   }
+  if (!isLatestQuote()) return;
   renderRooms();
   updatePriceSummary(calculatePricingPreview());
 }
