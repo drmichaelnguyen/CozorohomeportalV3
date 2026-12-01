@@ -2,7 +2,7 @@
 
 ## [4.0.8] - 2026-12-01
 
-- **Hostel login discoverability**: Hostel homepage shows a clear **Log in to manage your booking** link in the hero. Step 4 now separates returning-guest password sign-in from new-guest email verification so the password field is always visible once that step opens.
+- **Hostel login discoverability**: Hostel homepage shows a clear **Log in to manage your booking** link in the hero. Step 4 now separates returning-guest password sign-in from new-guest email verification so the password field is always visible once that step opens. Expired saved sessions are cleared on load / failed checkout so sign-in stays available.
 
 ## [4.0.7] - 2026-12-01
 

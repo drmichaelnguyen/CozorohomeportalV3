@@ -708,24 +708,40 @@ async function verifyGuestAuthCode(email, code) {
   return { ok: true, token, email: normalizedEmail };
 }
 
-async function requireVerifiedGuest(email, token) {
+async function peekGuestAuth(email, token) {
   const normalizedEmail = normalizeEmail(email);
   const authToken = String(token || "").trim();
 
   if (!normalizedEmail || !authToken) {
-    throw new Error("Email verification or account sign-in is required before booking.");
+    return { valid: false, email: normalizedEmail, mode: "" };
   }
 
   if (await validateGuestAccountSession(normalizedEmail, authToken)) {
-    return { email: normalizedEmail, type: "account-session" };
+    return { valid: true, email: normalizedEmail, mode: "account" };
   }
 
   try {
-    const verified = await requireVerifiedEmailToken(normalizedEmail, authToken);
-    return { email: normalizedEmail, type: verified.type };
+    await requireVerifiedEmailToken(normalizedEmail, authToken);
+    return { valid: true, email: normalizedEmail, mode: "verification" };
   } catch {
+    return { valid: false, email: normalizedEmail, mode: "" };
+  }
+}
+
+async function requireVerifiedGuest(email, token) {
+  const peeked = await peekGuestAuth(email, token);
+
+  if (!peeked.valid) {
+    if (!peeked.email || !String(token || "").trim()) {
+      throw new Error("Email verification or account sign-in is required before booking.");
+    }
     throw new Error("Please verify your email or sign in with your account password before booking.");
   }
+
+  return {
+    email: peeked.email,
+    type: peeked.mode === "account" ? "account-session" : peeked.mode
+  };
 }
 
 async function requireVerifiedEmailToken(email, token) {
@@ -2602,6 +2618,21 @@ app.post("/api/guest-account/login", async (req, res) => {
     return res.json(result);
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : "Unable to sign in." });
+  }
+});
+
+app.get("/api/guest-account/session", async (req, res) => {
+  const email = String(req.query.email || "").trim().toLowerCase();
+  const token = String(req.query.token || "").trim();
+  try {
+    const peeked = await peekGuestAuth(email, token);
+    return res.json({
+      valid: peeked.valid,
+      email: peeked.email || "",
+      mode: peeked.mode || ""
+    });
+  } catch (error) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : "Unable to check session." });
   }
 });
 

@@ -94,6 +94,7 @@ window.COZORO_TRANSLATIONS = {
     signInWithPassword: "Sign in with password",
     alreadyBooked: "Already booked? Log in with your account to see or update your booking.",
     step4AuthPrompt: "Enter your email, then sign in with your password — or verify a new email below.",
+    sessionExpiredSignIn: "Your saved sign-in expired. Enter your password below to continue.",
 
     // Gallery
     branchPreviews: "Branch previews",
@@ -325,6 +326,7 @@ window.COZORO_TRANSLATIONS = {
     signInWithPassword: "Đăng nhập bằng mật khẩu",
     alreadyBooked: "Bạn đã đặt phòng? Đăng nhập bằng tài khoản để xem hoặc cập nhật lượt đặt phòng của bạn.",
     step4AuthPrompt: "Nhập email, rồi đăng nhập bằng mật khẩu — hoặc xác minh email mới bên dưới.",
+    sessionExpiredSignIn: "Phiên đăng nhập đã hết hạn. Nhập lại mật khẩu bên dưới để tiếp tục.",
 
     // Gallery
     branchPreviews: "Hình ảnh chi nhánh",

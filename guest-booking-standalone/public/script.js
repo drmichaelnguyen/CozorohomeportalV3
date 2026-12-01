@@ -519,6 +519,74 @@ function clearAuthSession() {
   scheduleRecentGuestProfileSave(0);
 }
 
+function invalidateAuthSession(options = {}) {
+  const keepEmail = options.keepEmail !== false;
+  const email = keepEmail ? String(state.authEmail || getAuthEmail() || "").trim().toLowerCase() : "";
+  state.authToken = "";
+  state.authMode = "verification";
+  localStorage.removeItem("guestBookingAuthToken");
+  localStorage.removeItem("guestBookingAuthMode");
+  if (email) {
+    state.authEmail = email;
+    localStorage.setItem("guestBookingAuthEmail", email);
+    if (els.authEmail && !String(els.authEmail.value || "").trim()) {
+      els.authEmail.value = email;
+    }
+    if (els.guestEmail && !String(els.guestEmail.value || "").trim()) {
+      els.guestEmail.value = email;
+    }
+  } else {
+    state.authEmail = "";
+    localStorage.removeItem("guestBookingAuthEmail");
+  }
+  syncAuthUi();
+  updateWizardUi();
+  scheduleRecentGuestProfileSave(0);
+}
+
+function isAuthSessionErrorMessage(message) {
+  const text = String(message || "").toLowerCase();
+  return (
+    text.includes("sign in") ||
+    text.includes("verify your email") ||
+    text.includes("email verification") ||
+    text.includes("account password") ||
+    text.includes("guestauthtoken")
+  );
+}
+
+async function refreshAuthSessionFromServer() {
+  if (!state.authEmail || !state.authToken) {
+    return false;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      email: state.authEmail,
+      token: state.authToken
+    });
+    const response = await fetch(`/api/guest-account/session?${params.toString()}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return false;
+    }
+    if (!data.valid) {
+      invalidateAuthSession({ keepEmail: true });
+      setAuthMessage("sessionExpiredSignIn");
+      setAccountMessage("sessionExpiredSignIn");
+      return false;
+    }
+    if (data.mode === "account" || data.mode === "verification") {
+      state.authMode = data.mode;
+      localStorage.setItem("guestBookingAuthMode", data.mode);
+    }
+    syncAuthUi();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function getAllowedBranches() {
   const closed = new Set(state.closedBranches || []);
   let branches = [];
@@ -1412,7 +1480,13 @@ async function bookSelectedBed() {
     });
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error || "Unable to create booking.");
+      const errorMessage = data.error || "Unable to create booking.";
+      if (isAuthSessionErrorMessage(errorMessage)) {
+        invalidateAuthSession({ keepEmail: true });
+        setAuthMessage("sessionExpiredSignIn");
+        setAccountMessage("sessionExpiredSignIn");
+      }
+      throw new Error(errorMessage);
     }
     if (data.mode === "card" && data.checkoutUrl) {
       window.location.href = data.checkoutUrl;
@@ -1635,6 +1709,7 @@ if (els.promoCode) {
   if (refParam && els.referralCode) {
     els.referralCode.value = refParam.trim();
   }
+  await refreshAuthSessionFromServer();
   await loadRecentGuestProfile();
   await loadGallery();
   syncAuthUi();
