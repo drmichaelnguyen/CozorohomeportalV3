@@ -68,8 +68,8 @@ window.COZORO_TRANSLATIONS = {
 
     // Step 4: Account
     step4Eyebrow: "Step 4",
-    createAccount: "Create your account",
-    step4Note: "Verify your email to book. Add a password to save your account for faster future bookings and booking changes.",
+    createAccount: "Sign in or create your account",
+    step4Note: "If you already have an account, sign in with your password below. Verify your email only when creating a new account.",
     emailAddress: "Email address",
     emailPlaceholder: "name@example.com",
     sendVerificationCode: "Send verification code",
@@ -172,6 +172,7 @@ window.COZORO_TRANSLATIONS = {
     emailNotVerified: "Email {email} is not verified yet for booking.",
     verifyEmailUnlock: "Verify your email to unlock booking.",
     accountSetupMsg: "Choose a password below to save this account for future bookings and booking changes.",
+    existingAccountHint: "Already have an account? Enter your password below. Only use email verification if you need to create a new account.",
     minimumStayError: "Minimum stay is {min} nights.",
     step2MaxStayNote: "Short stays only: up to 2 months (60 nights). For longer contracts, use our long-term registration.",
     maxStaySummary: "Long stays need long-term registration (max {max} nights here)",
@@ -289,8 +290,8 @@ window.COZORO_TRANSLATIONS = {
 
     // Step 4: Account
     step4Eyebrow: "Bước 4",
-    createAccount: "Tạo tài khoản của bạn",
-    step4Note: "Xác minh email để đặt phòng. Thêm mật khẩu để lưu tài khoản cho các lần đặt tiếp theo và chỉnh sửa đặt phòng.",
+    createAccount: "Đăng nhập hoặc tạo tài khoản",
+    step4Note: "Nếu bạn đã có tài khoản, hãy đăng nhập bằng mật khẩu bên dưới. Chỉ cần xác minh email khi tạo tài khoản mới.",
     emailAddress: "Địa chỉ Email",
     emailPlaceholder: "ten@vi-du.com",
     sendVerificationCode: "Gửi mã xác nhận",
@@ -393,6 +394,7 @@ window.COZORO_TRANSLATIONS = {
     emailNotVerified: "Email {email} chưa được xác minh để đặt phòng.",
     verifyEmailUnlock: "Xác minh email của bạn để mở khóa đặt phòng.",
     accountSetupMsg: "Chọn mật khẩu bên dưới để lưu tài khoản cho các lần đặt tiếp theo và chỉnh sửa đặt phòng.",
+    existingAccountHint: "Đã có tài khoản? Nhập mật khẩu bên dưới. Chỉ dùng bước xác minh email nếu bạn cần tạo tài khoản mới.",
     minimumStayError: "Thời gian lưu trú tối thiểu là {min} đêm.",
     step2MaxStayNote: "Chỉ lưu trú ngắn hạn: tối đa 2 tháng (60 đêm). Hợp đồng dài hạn hơn, vui lòng đăng ký lưu trú dài hạn.",
     maxStaySummary: "Lưu trú dài hạn cần đăng ký hợp đồng dài hạn (tối đa {max} đêm tại đây)",

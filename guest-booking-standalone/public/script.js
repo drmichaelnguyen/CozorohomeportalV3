@@ -449,6 +449,7 @@ function syncAuthUi() {
     els.guestEmail.value = state.authEmail;
   }
 
+  const typedAuthEmail = getAuthEmail();
   const verified = hasValidBookingSession();
   els.bookBtn.disabled = false;
   els.bookBtn.title = verified ? "Proceed to Stripe checkout" : "Complete email verification before booking";
@@ -456,7 +457,7 @@ function syncAuthUi() {
     els.authCard.classList.remove("validation-target-invalid");
   }
 
-  const showAccountPanel = Boolean(state.authToken && state.authEmail && state.authMode === "verification");
+  const showAccountPanel = Boolean(typedAuthEmail);
   if (els.accountSetupPanel) {
     els.accountSetupPanel.classList.toggle("hidden", !showAccountPanel);
   }
@@ -469,9 +470,9 @@ function syncAuthUi() {
       setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
       setAccountMessage("accountSetupMsg");
     }
-  } else if (state.authEmail) {
-    setAuthMessage("emailNotVerified", { email: state.authEmail });
-    setAccountMessage("");
+  } else if (typedAuthEmail) {
+    setAuthMessage("verifyEmailUnlock");
+    setAccountMessage("existingAccountHint");
   } else {
     setAuthMessage("verifyEmailUnlock");
     setAccountMessage("");
