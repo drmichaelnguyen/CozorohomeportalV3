@@ -32,6 +32,9 @@ const els = {
   authCode: document.getElementById("authCode"),
   authStatus: document.getElementById("authStatus"),
   accountSetupPanel: document.getElementById("accountSetupPanel"),
+  signInPanel: document.getElementById("signInPanel"),
+  newGuestPanel: document.getElementById("newGuestPanel"),
+  signInPassword: document.getElementById("signInPassword"),
   accountPassword: document.getElementById("accountPassword"),
   accountPasswordConfirm: document.getElementById("accountPasswordConfirm"),
   accountStatus: document.getElementById("accountStatus"),
@@ -457,24 +460,32 @@ function syncAuthUi() {
     els.authCard.classList.remove("validation-target-invalid");
   }
 
-  const showAccountPanel = Boolean(typedAuthEmail);
+  const signedInWithAccount = verified && state.authMode === "account";
+  const needsPasswordSetup = Boolean(
+    state.authToken && state.authMode === "verification" && state.authEmail
+  );
+
+  if (els.signInPanel) {
+    els.signInPanel.classList.toggle("hidden", signedInWithAccount);
+  }
+  if (els.newGuestPanel) {
+    els.newGuestPanel.classList.toggle("hidden", signedInWithAccount);
+  }
   if (els.accountSetupPanel) {
-    els.accountSetupPanel.classList.toggle("hidden", !showAccountPanel);
+    els.accountSetupPanel.classList.toggle("hidden", !needsPasswordSetup);
   }
 
-  if (verified) {
-    if (state.authMode === "account") {
-      setAuthMessage("signedInAs", { email: state.authEmail });
-      setAccountMessage("");
-    } else {
-      setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
-      setAccountMessage("accountSetupMsg");
-    }
+  if (signedInWithAccount) {
+    setAuthMessage("signedInAs", { email: state.authEmail });
+    setAccountMessage("");
+  } else if (needsPasswordSetup) {
+    setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
+    setAccountMessage("accountSetupMsg");
   } else if (typedAuthEmail) {
-    setAuthMessage("verifyEmailUnlock");
-    setAccountMessage("existingAccountHint");
+    setAuthMessage("existingAccountHint");
+    setAccountMessage("");
   } else {
-    setAuthMessage("verifyEmailUnlock");
+    setAuthMessage("step4AuthPrompt");
     setAccountMessage("");
   }
 
@@ -1152,7 +1163,7 @@ async function createGuestAccountPassword() {
 
 async function signInWithPassword() {
   const email = getAuthEmail();
-  const password = String(els.accountPassword.value || "");
+  const password = String((els.signInPassword && els.signInPassword.value) || "");
 
   if (!email || !password) {
     setAccountMessage("enterEmailPassword");
@@ -1173,7 +1184,8 @@ async function signInWithPassword() {
     }
     persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
     await loadRecentGuestProfile({ force: true });
-    els.accountPasswordConfirm.value = "";
+    if (els.signInPassword) els.signInPassword.value = "";
+    if (els.accountPasswordConfirm) els.accountPasswordConfirm.value = "";
     setAccountMessage("signedInPassword");
   } catch (error) {
     setAccountMessage(error.message || window.t("unableToSignIn"));
