@@ -84,6 +84,10 @@
           <p class="eyebrow" data-i18n="standaloneDirectBooking">Budget Hostel And Vacation Rental Booking In Sai Gon</p>
           <h1 id="siteTitle" data-i18n="siteTitle">Cheap hostel bunk bed and low-cost stay in Ho Chi Minh City, Vietnam</h1>
           <p data-i18n="heroDescription">Book a hostel bunk bed, budget shared stay, or low-cost travel accommodation in Sai Gon with direct booking, smart self-service, and secure online checkout.</p>
+          <div class="hero-auth-actions">
+            <a class="hero-login-link" href="/manage-booking.html" data-i18n="heroLoginLink">Log in to manage your booking</a>
+            <p class="hero-login-note" data-i18n="heroLoginNote">Already have a Cozoro account? Use Log in above to view or change a booking. To book again with saved details, continue the steps below and sign in at Step 4.</p>
+          </div>
           <div class="hero-pills">
             <span data-i18n="heroPill1">Hostel in Ho Chi Minh City</span>
             <span data-i18n="heroPill2">Bunk bed booking</span>
@@ -96,7 +100,7 @@
             <li data-i18n="step1How">Tell us your nationality and sex</li>
             <li data-i18n="step2How">Choose dates and an eligible branch</li>
             <li data-i18n="step3How">Pick an available bed</li>
-            <li data-i18n="step4How">Create your account and pay</li>
+            <li data-i18n="step4How">Sign in or create an account, then pay</li>
           </ol>
           <div class="translate-pane notranslate" data-language-switcher>
             <label class="translate-label">
@@ -280,9 +284,10 @@
           <div>
             <p class="eyebrow" data-i18n="step4Eyebrow">Step 4</p>
             <h2 data-i18n="createAccount">Sign in or create your account</h2>
-            <p class="section-note" data-i18n="step4Note">If you already have an account, sign in with your password below. Verify your email only when creating a new account.</p>
+            <p class="section-note" data-i18n="step4Note">If you already have an account, sign in with your email and password below. New guests verify email first, then create a password.</p>
           </div>
         </div>
+
         <div class="auth-grid">
           <label>
             <span data-i18n="emailAddress">Email address</span>
@@ -292,17 +297,49 @@
             Website
             <input id="authWebsite" type="text" tabindex="-1" autocomplete="off" />
           </label>
-          <div class="auth-actions">
-            <button id="sendCodeBtn" type="button" data-i18n="sendVerificationCode">Send verification code</button>
+        </div>
+
+        <div id="signInPanel" class="auth-panel">
+          <div class="section-head account-head">
+            <div>
+              <h3 data-i18n="returningGuestTitle">Already have an account?</h3>
+              <p class="section-note" data-i18n="returningGuestNote">Sign in here to reuse saved details and continue booking.</p>
+              <p class="section-note"><a href="/manage-booking.html" data-i18n="manageBookingInline">Manage an existing booking</a></p>
+            </div>
           </div>
-          <label>
-            <span data-i18n="verificationCode">Verification code</span>
-            <input id="authCode" type="text" inputmode="numeric" placeholder="6-digit code" />
-          </label>
-          <div class="auth-actions">
-            <button id="verifyCodeBtn" type="button" class="secondary-btn" data-i18n="verifyEmail">Verify email</button>
+          <div class="auth-grid">
+            <label>
+              <span data-i18n="password">Password</span>
+              <input id="signInPassword" type="password" autocomplete="current-password" placeholder="Your password" data-i18n-placeholder="signInPasswordPlaceholder" />
+            </label>
+            <div class="auth-actions">
+              <button id="passwordLoginBtn" type="button" data-i18n="signInWithPassword">Sign in with password</button>
+            </div>
+          </div>
+          <p id="accountStatus" class="status-message"></p>
+        </div>
+
+        <div id="newGuestPanel" class="auth-panel auth-panel-secondary">
+          <div class="section-head account-head">
+            <div>
+              <h3 data-i18n="newGuestTitle">New guest?</h3>
+              <p class="section-note" data-i18n="newGuestNote">Verify your email with a one-time code, then create a password for next time.</p>
+            </div>
+          </div>
+          <div class="auth-grid">
+            <div class="auth-actions">
+              <button id="sendCodeBtn" type="button" class="secondary-btn" data-i18n="sendVerificationCode">Send verification code</button>
+            </div>
+            <label>
+              <span data-i18n="verificationCode">Verification code</span>
+              <input id="authCode" type="text" inputmode="numeric" placeholder="6-digit code" />
+            </label>
+            <div class="auth-actions">
+              <button id="verifyCodeBtn" type="button" class="secondary-btn" data-i18n="verifyEmail">Verify email</button>
+            </div>
           </div>
         </div>
+
         <div id="accountSetupPanel" class="account-setup hidden">
           <div class="section-head account-head">
             <div>
@@ -322,11 +359,7 @@
             <div class="auth-actions">
               <button id="createAccountBtn" type="button" data-i18n="createAccountBtn">Create account</button>
             </div>
-            <div class="auth-actions">
-              <button id="passwordLoginBtn" type="button" class="secondary-btn" data-i18n="signInWithPassword">Sign in with password</button>
-            </div>
           </div>
-          <p id="accountStatus" class="status-message"></p>
         </div>
         <p id="authStatus" class="status-message"></p>
       </section>

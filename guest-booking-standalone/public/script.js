@@ -32,6 +32,9 @@ const els = {
   authCode: document.getElementById("authCode"),
   authStatus: document.getElementById("authStatus"),
   accountSetupPanel: document.getElementById("accountSetupPanel"),
+  signInPanel: document.getElementById("signInPanel"),
+  newGuestPanel: document.getElementById("newGuestPanel"),
+  signInPassword: document.getElementById("signInPassword"),
   accountPassword: document.getElementById("accountPassword"),
   accountPasswordConfirm: document.getElementById("accountPasswordConfirm"),
   accountStatus: document.getElementById("accountStatus"),
@@ -457,24 +460,32 @@ function syncAuthUi() {
     els.authCard.classList.remove("validation-target-invalid");
   }
 
-  const showAccountPanel = Boolean(typedAuthEmail);
+  const signedInWithAccount = verified && state.authMode === "account";
+  const needsPasswordSetup = Boolean(
+    state.authToken && state.authMode === "verification" && state.authEmail
+  );
+
+  if (els.signInPanel) {
+    els.signInPanel.classList.toggle("hidden", signedInWithAccount);
+  }
+  if (els.newGuestPanel) {
+    els.newGuestPanel.classList.toggle("hidden", signedInWithAccount);
+  }
   if (els.accountSetupPanel) {
-    els.accountSetupPanel.classList.toggle("hidden", !showAccountPanel);
+    els.accountSetupPanel.classList.toggle("hidden", !needsPasswordSetup);
   }
 
-  if (verified) {
-    if (state.authMode === "account") {
-      setAuthMessage("signedInAs", { email: state.authEmail });
-      setAccountMessage("");
-    } else {
-      setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
-      setAccountMessage("accountSetupMsg");
-    }
+  if (signedInWithAccount) {
+    setAuthMessage("signedInAs", { email: state.authEmail });
+    setAccountMessage("");
+  } else if (needsPasswordSetup) {
+    setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
+    setAccountMessage("accountSetupMsg");
   } else if (typedAuthEmail) {
-    setAuthMessage("verifyEmailUnlock");
-    setAccountMessage("existingAccountHint");
+    setAuthMessage("existingAccountHint");
+    setAccountMessage("");
   } else {
-    setAuthMessage("verifyEmailUnlock");
+    setAuthMessage("step4AuthPrompt");
     setAccountMessage("");
   }
 
@@ -506,6 +517,74 @@ function clearAuthSession() {
   syncAuthUi();
   updateWizardUi();
   scheduleRecentGuestProfileSave(0);
+}
+
+function invalidateAuthSession(options = {}) {
+  const keepEmail = options.keepEmail !== false;
+  const email = keepEmail ? String(state.authEmail || getAuthEmail() || "").trim().toLowerCase() : "";
+  state.authToken = "";
+  state.authMode = "verification";
+  localStorage.removeItem("guestBookingAuthToken");
+  localStorage.removeItem("guestBookingAuthMode");
+  if (email) {
+    state.authEmail = email;
+    localStorage.setItem("guestBookingAuthEmail", email);
+    if (els.authEmail && !String(els.authEmail.value || "").trim()) {
+      els.authEmail.value = email;
+    }
+    if (els.guestEmail && !String(els.guestEmail.value || "").trim()) {
+      els.guestEmail.value = email;
+    }
+  } else {
+    state.authEmail = "";
+    localStorage.removeItem("guestBookingAuthEmail");
+  }
+  syncAuthUi();
+  updateWizardUi();
+  scheduleRecentGuestProfileSave(0);
+}
+
+function isAuthSessionErrorMessage(message) {
+  const text = String(message || "").toLowerCase();
+  return (
+    text.includes("sign in") ||
+    text.includes("verify your email") ||
+    text.includes("email verification") ||
+    text.includes("account password") ||
+    text.includes("guestauthtoken")
+  );
+}
+
+async function refreshAuthSessionFromServer() {
+  if (!state.authEmail || !state.authToken) {
+    return false;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      email: state.authEmail,
+      token: state.authToken
+    });
+    const response = await fetch(`/api/guest-account/session?${params.toString()}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return false;
+    }
+    if (!data.valid) {
+      invalidateAuthSession({ keepEmail: true });
+      setAuthMessage("sessionExpiredSignIn");
+      setAccountMessage("sessionExpiredSignIn");
+      return false;
+    }
+    if (data.mode === "account" || data.mode === "verification") {
+      state.authMode = data.mode;
+      localStorage.setItem("guestBookingAuthMode", data.mode);
+    }
+    syncAuthUi();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function getAllowedBranches() {
@@ -1152,7 +1231,7 @@ async function createGuestAccountPassword() {
 
 async function signInWithPassword() {
   const email = getAuthEmail();
-  const password = String(els.accountPassword.value || "");
+  const password = String((els.signInPassword && els.signInPassword.value) || "");
 
   if (!email || !password) {
     setAccountMessage("enterEmailPassword");
@@ -1173,7 +1252,8 @@ async function signInWithPassword() {
     }
     persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
     await loadRecentGuestProfile({ force: true });
-    els.accountPasswordConfirm.value = "";
+    if (els.signInPassword) els.signInPassword.value = "";
+    if (els.accountPasswordConfirm) els.accountPasswordConfirm.value = "";
     setAccountMessage("signedInPassword");
   } catch (error) {
     setAccountMessage(error.message || window.t("unableToSignIn"));
@@ -1400,7 +1480,13 @@ async function bookSelectedBed() {
     });
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error || "Unable to create booking.");
+      const errorMessage = data.error || "Unable to create booking.";
+      if (isAuthSessionErrorMessage(errorMessage)) {
+        invalidateAuthSession({ keepEmail: true });
+        setAuthMessage("sessionExpiredSignIn");
+        setAccountMessage("sessionExpiredSignIn");
+      }
+      throw new Error(errorMessage);
     }
     if (data.mode === "card" && data.checkoutUrl) {
       window.location.href = data.checkoutUrl;
@@ -1623,6 +1709,7 @@ if (els.promoCode) {
   if (refParam && els.referralCode) {
     els.referralCode.value = refParam.trim();
   }
+  await refreshAuthSessionFromServer();
   await loadRecentGuestProfile();
   await loadGallery();
   syncAuthUi();
