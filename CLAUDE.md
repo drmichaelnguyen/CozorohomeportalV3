@@ -298,6 +298,7 @@ The main client sheet (`sheetName` in `google-sheets.ts`) has one row per contra
 
 | Version | Description |
 |---------|-------------|
+| 4.0.9 | Manager Hostel → Past guests includes checked-out `SHORTTERM-*` rows marked inactive (`Hiện còn ở = -1`), which the active client cache previously dropped; sheet date parsing tolerates trailing times. |
 | 4.0.8 | Hostel login discoverability: hero **Log in to manage your booking** link; Step 4 separates returning-guest password sign-in from new-guest email verification. |
 | 4.0.7 | Hostel account linking: shared portal password store, sign-in without re-verify for existing accounts, profile autofill for repeat bookings. |
 | 4.0.6 | Stay promo codes: staff-typed codes (fixed VND / % / waive nights-months) with max uses, min stay, bed allowlist; redeemable on long-term registration and short-term hostel booking; see `docs/stay-promo-codes.md`. |

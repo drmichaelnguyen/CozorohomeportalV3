@@ -36,9 +36,10 @@ import {
 } from "./hostel-booking-notifications.js";
 import {
   businessTodayKey,
+  classifyHostelGuestStayBucket,
   formatHostelBookingDateKey,
   hostelStayNights,
-  parseSheetOrIsoDateKey
+  isHostelShortTermContractCode
 } from "./hostel-booking-dates.js";
 import { appendControllerHistoryEntry, listControllerHistory } from "./controller-history.js";
 import { getUserAirFryerContext, startAirFryerUse } from "./airfryer-controller.js";
@@ -11873,22 +11874,56 @@ app.get("/manager/short-term/guests", async (request, response) => {
   const actorEmail = String(request.query.actorEmail ?? "");
   try {
     await requirePortalRole(actorEmail, ["manager", "owner", "app_admin"], "Staff only.");
-    const all = await getManagerClients();
-    const shortTerm = all.filter((c) => String(c.maHd ?? "").startsWith("SHORTTERM"));
-    const todayKey = businessTodayKey();
-    function parseDateKey(str: string): string {
-      return parseSheetOrIsoDateKey(str);
+    // Active cache excludes Hiện còn ở = -1. Past hostel guests are usually marked -1
+    // after checkout (to free beds), so merge inactive rows or past stays disappear.
+    const activeClients = await getManagerClients();
+    let inactiveClients: Awaited<ReturnType<typeof getManagerInactiveClients>> = [];
+    try {
+      inactiveClients = await getManagerInactiveClients();
+    } catch (inactiveError) {
+      console.warn(
+        "[manager/short-term/guests] inactive clients unavailable; past list may be incomplete",
+        inactiveError instanceof Error ? inactiveError.message : inactiveError
+      );
     }
-    const current = shortTerm.filter((c) => {
-      const checkIn = parseDateKey(String(c.row?.["Ngày bắt đầu hợp đồng"] ?? ""));
-      const checkOut = parseDateKey(String(c.row?.["Ngày hết hạn hợp đồng"] ?? ""));
-      if (!checkIn || !checkOut) return false;
-      return checkIn <= todayKey && checkOut >= todayKey;
-    });
-    const past = shortTerm.filter((c) => {
-      const checkOut = parseDateKey(String(c.row?.["Ngày hết hạn hợp đồng"] ?? ""));
-      return Boolean(checkOut) && checkOut < todayKey;
-    });
+
+    const byMaHd = new Map<string, (typeof activeClients)[number]>();
+    for (const client of activeClients) {
+      if (!isHostelShortTermContractCode(client.maHd)) continue;
+      byMaHd.set(String(client.maHd).trim(), client);
+    }
+    for (const client of inactiveClients) {
+      if (!isHostelShortTermContractCode(client.maHd)) continue;
+      const maHd = String(client.maHd).trim();
+      if (!byMaHd.has(maHd)) {
+        byMaHd.set(maHd, client);
+      }
+    }
+
+    const shortTerm = [...byMaHd.values()];
+    const todayKey = businessTodayKey();
+    const current = shortTerm.filter(
+      (c) =>
+        classifyHostelGuestStayBucket(
+          {
+            checkInRaw: String(c.row?.["Ngày bắt đầu hợp đồng"] ?? ""),
+            checkOutRaw: String(c.row?.["Ngày hết hạn hợp đồng"] ?? ""),
+            activeStay: c.activeStay
+          },
+          todayKey
+        ) === "current"
+    );
+    const past = shortTerm.filter(
+      (c) =>
+        classifyHostelGuestStayBucket(
+          {
+            checkInRaw: String(c.row?.["Ngày bắt đầu hợp đồng"] ?? ""),
+            checkOutRaw: String(c.row?.["Ngày hết hạn hợp đồng"] ?? ""),
+            activeStay: c.activeStay
+          },
+          todayKey
+        ) === "past"
+    );
     return response.json({ current, past, total: shortTerm.length });
   } catch (error) {
     return response.status(403).json({ error: error instanceof Error ? error.message : "Unable to load guests" });

@@ -70,15 +70,52 @@ export function parseSheetOrIsoDateKey(value: string): string {
   if (!raw) {
     return "";
   }
-  if (raw.includes("/")) {
-    const [day, month, year] = raw.split("/");
-    const d = Number(day);
-    const m = Number(month);
-    const y = Number(year);
+  // Sheets often appends a time (`15/03/2026 0:00:00`); only take the date part.
+  const slash = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+  if (slash) {
+    const d = Number(slash[1]);
+    const m = Number(slash[2]);
+    const yearRaw = Number(slash[3]);
+    const y = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
     if (!Number.isFinite(d) || !Number.isFinite(m) || !Number.isFinite(y)) {
+      return "";
+    }
+    if (m < 1 || m > 12 || d < 1 || d > 31) {
       return "";
     }
     return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   }
   return formatHostelBookingDateKey(raw);
+}
+
+export function isHostelShortTermContractCode(maHd: string | null | undefined): boolean {
+  return String(maHd ?? "")
+    .trim()
+    .toUpperCase()
+    .startsWith("SHORTTERM");
+}
+
+/**
+ * Classify a hostel sheet row for the manager current/past guest lists.
+ * Removed rows (`Hiện còn ở = -1`) never count as current, but still appear in past
+ * once checkout is before today — the active-client cache alone would hide them.
+ */
+export function classifyHostelGuestStayBucket(
+  input: { checkInRaw: string; checkOutRaw: string; activeStay?: string },
+  todayKey: string = businessTodayKey()
+): "current" | "past" | "other" {
+  const checkIn = parseSheetOrIsoDateKey(input.checkInRaw);
+  const checkOut = parseSheetOrIsoDateKey(input.checkOutRaw);
+  const removed = String(input.activeStay ?? "").trim() === "-1";
+
+  if (checkOut && checkOut < todayKey) {
+    return "past";
+  }
+  if (!checkIn || !checkOut) {
+    return "other";
+  }
+  if (!removed && checkIn <= todayKey && checkOut >= todayKey) {
+    return "current";
+  }
+  return "other";
 }
