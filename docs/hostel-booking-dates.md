@@ -18,7 +18,7 @@ Guest hostel bookings use **Vietnam calendar days** (`Asia/Ho_Chi_Minh`), even w
 | Server booking / refund / face capture | `guest-booking-standalone/server.js` |
 | Main API helpers | `api/src/hostel-booking-dates.ts` |
 | Paid import night count | `api/src/index.ts` (`/internal/guest-bookings/import-paid`) |
-| Manager current/past guests | `api/src/index.ts` (`/manager/short-term/guests`) |
+| Manager current/past guests | `api/src/index.ts` (`/manager/short-term/guests`) — merges inactive (`Hiện còn ở = -1`) `SHORTTERM-*` sheet rows so checked-out guests still appear under Past |
 | Stripe list dates | `api/src/stripe-hostel-payments.ts` |
 
 Optional env: `COZORO_TIMEZONE=Asia/Ho_Chi_Minh` (default). Do **not** change MySQL pool `timezone` without migrating existing `DATETIME` rows.
