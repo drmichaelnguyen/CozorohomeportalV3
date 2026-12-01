@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.0.7] - 2026-12-01
+
+- **Hostel account linking**: Hostel guests can now create or reuse a shared Cozoro account without forcing a password reset for existing portal users. Repeat hostel sign-ins reuse saved booking details, first bookings only require email verification, and the main app still stays gated by active short-term client status.
+
 ## [4.0.6] - 2026-11-25
 
 - **Stay promo codes**: Owners can create typed promo codes (fixed VND, % off, or waive nights/months) with max uses (including 1-time), min nights/months, optional bed allowlists, and expiry. Guests enter them on long-term registration and short-term hostel booking; codes do not stack with partnership coupons. See `docs/stay-promo-codes.md`.

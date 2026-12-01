@@ -390,10 +390,23 @@ function hasMeaningfulRecentGuestProfile(profile) {
   );
 }
 
+async function resolveRecentGuestProfileKey(req, input = {}) {
+  const source = input && typeof input === "object" ? input : {};
+  const email =
+    normalizeEmail(source.authEmail || source.guestEmail || req.query?.authEmail || req.body?.authEmail || "");
+  const token = String(source.authToken || req.query?.authToken || req.body?.authToken || "").trim();
+
+  if (email && token && await validateGuestAccountSession(email, token)) {
+    return hashValue(`account:${email}`);
+  }
+
+  return hashValue(getRequesterIp(req));
+}
+
 async function getRecentGuestProfile(req) {
   const file = await readRecentGuestProfileFile();
   const now = Date.now();
-  const key = hashValue(getRequesterIp(req));
+  const key = await resolveRecentGuestProfileKey(req);
   const activeProfiles = file.profiles.filter((entry) => new Date(entry.expiresAt).getTime() > now);
 
   if (activeProfiles.length !== file.profiles.length) {
@@ -407,7 +420,7 @@ async function saveRecentGuestProfile(req, input) {
   const profile = normalizeRecentGuestProfile(input);
   const file = await readRecentGuestProfileFile();
   const now = Date.now();
-  const key = hashValue(getRequesterIp(req));
+  const key = await resolveRecentGuestProfileKey(req, input);
   const activeProfiles = file.profiles.filter((entry) => entry.key !== key && new Date(entry.expiresAt).getTime() > now);
 
   if (!hasMeaningfulRecentGuestProfile(profile)) {
@@ -468,23 +481,37 @@ async function createGuestAccount(email, password) {
     throw new Error("Password must be at least 8 characters.");
   }
 
-  const accountFile = await readGuestAccountFile();
   const now = Date.now();
-  const existing = accountFile.accounts.find((entry) => normalizeEmail(entry.email) === normalizedEmail);
-  if (existing) {
-    throw new Error("An account already exists for this email. Please log in with your password.");
+  const response = await fetch(`${MAIN_APP_API_URL}/internal/hostel-account/create`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(MAIN_APP_API_KEY ? { "x-internal-api-key": MAIN_APP_API_KEY } : {})
+    },
+    body: JSON.stringify({
+      email: normalizedEmail,
+      password: secret
+    })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || "Unable to create account.");
   }
 
-  const passwordData = await hashGuestPassword(secret);
+  const accountFile = await readGuestAccountFile();
   const token = createGuestSessionToken();
-  accountFile.accounts.push({
-    email: normalizedEmail,
-    passwordSalt: passwordData.salt,
-    passwordHash: passwordData.hash,
-    createdAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString(),
-    lastLoginAt: new Date(now).toISOString()
-  });
+  const existing = accountFile.accounts.find((entry) => normalizeEmail(entry.email) === normalizedEmail);
+  if (!existing) {
+    const passwordData = await hashGuestPassword(secret);
+    accountFile.accounts.push({
+      email: normalizedEmail,
+      passwordSalt: passwordData.salt,
+      passwordHash: passwordData.hash,
+      createdAt: new Date(now).toISOString(),
+      updatedAt: new Date(now).toISOString(),
+      lastLoginAt: new Date(now).toISOString()
+    });
+  }
   accountFile.sessions = accountFile.sessions.filter((entry) => new Date(entry.expiresAt).getTime() > now);
   accountFile.sessions.push({
     email: normalizedEmail,
@@ -503,20 +530,60 @@ async function loginGuestAccount(email, password) {
     throw new Error("email and password are required.");
   }
 
+  const now = Date.now();
+  const loginResponse = await fetch(`${MAIN_APP_API_URL}/internal/hostel-account/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(MAIN_APP_API_KEY ? { "x-internal-api-key": MAIN_APP_API_KEY } : {})
+    },
+    body: JSON.stringify({
+      email: normalizedEmail,
+      password: secret
+    })
+  });
+
+  if (!loginResponse.ok) {
+    const payload = await loginResponse.json().catch(() => ({}));
+    const errorMessage = String(payload.error || "");
+    if (!errorMessage.toLowerCase().includes("no password has been created")) {
+      throw new Error(errorMessage || "Incorrect password.");
+    }
+
+    const accountFile = await readGuestAccountFile();
+    const account = accountFile.accounts.find((entry) => normalizeEmail(entry.email) === normalizedEmail);
+    if (!account) {
+      throw new Error(errorMessage || "No account found for that email. Please create one first.");
+    }
+
+    const valid = await verifyGuestPassword(secret, account.passwordSalt, account.passwordHash);
+    if (!valid) {
+      throw new Error(errorMessage || "Incorrect password.");
+    }
+
+    const createResponse = await fetch(`${MAIN_APP_API_URL}/internal/hostel-account/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(MAIN_APP_API_KEY ? { "x-internal-api-key": MAIN_APP_API_KEY } : {})
+      },
+      body: JSON.stringify({
+        email: normalizedEmail,
+        password: secret
+      })
+    });
+    const createPayload = await createResponse.json().catch(() => ({}));
+    if (!createResponse.ok && !String(createPayload.error || "").toLowerCase().includes("already exists")) {
+      throw new Error(createPayload.error || "Unable to link your account to the main app.");
+    }
+  }
+
   const accountFile = await readGuestAccountFile();
   const account = accountFile.accounts.find((entry) => normalizeEmail(entry.email) === normalizedEmail);
-  if (!account) {
-    throw new Error("No account found for that email. Please create one first.");
+  if (account) {
+    account.updatedAt = new Date(now).toISOString();
+    account.lastLoginAt = new Date(now).toISOString();
   }
-
-  const valid = await verifyGuestPassword(secret, account.passwordSalt, account.passwordHash);
-  if (!valid) {
-    throw new Error("Incorrect password.");
-  }
-
-  const now = Date.now();
-  account.updatedAt = new Date(now).toISOString();
-  account.lastLoginAt = new Date(now).toISOString();
   accountFile.sessions = accountFile.sessions.filter((entry) => new Date(entry.expiresAt).getTime() > now);
   const token = createGuestSessionToken();
   accountFile.sessions.push({
@@ -646,13 +713,19 @@ async function requireVerifiedGuest(email, token) {
   const authToken = String(token || "").trim();
 
   if (!normalizedEmail || !authToken) {
-    throw new Error("Account sign-in is required before booking.");
+    throw new Error("Email verification or account sign-in is required before booking.");
   }
 
   if (await validateGuestAccountSession(normalizedEmail, authToken)) {
     return { email: normalizedEmail, type: "account-session" };
   }
-  throw new Error("Please sign in with your account password before booking.");
+
+  try {
+    const verified = await requireVerifiedEmailToken(normalizedEmail, authToken);
+    return { email: normalizedEmail, type: verified.type };
+  } catch {
+    throw new Error("Please verify your email or sign in with your account password before booking.");
+  }
 }
 
 async function requireVerifiedEmailToken(email, token) {
