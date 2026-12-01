@@ -298,6 +298,7 @@ The main client sheet (`sheetName` in `google-sheets.ts`) has one row per contra
 
 | Version | Description |
 |---------|-------------|
+| 4.0.10 | Hostel static cache bust: no-cache headers + versioned JS/CSS URLs so deploys do not leave visitors on stale translations (raw i18n keys). |
 | 4.0.9 | Hostel login flow: hero **Log in**; signed-in guests see collapsed previous bookings and can book again without re-verification. |
 | 4.0.8 | Hostel login discoverability: hero login CTA; Step 4 for new-guest email verification; expired sessions cleared so sign-in stays available. |
 | 4.0.7 | Hostel account linking: shared portal password store, sign-in without re-verify for existing accounts, profile autofill for repeat bookings. |
