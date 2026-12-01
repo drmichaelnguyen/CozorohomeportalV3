@@ -28,6 +28,7 @@ const state = {
 };
 
 let recentGuestProfileSaveTimer = null;
+let promoQuoteRequestId = 0;
 
 const els = {
   authEmail: document.getElementById("authEmail"),
@@ -1001,15 +1002,18 @@ function calculateBedPricingPreview(bedDetails) {
   const depositAmount = state.pricingConfig.depositAmount || 0;
   let stayTotal = subtotal - discountAmount;
   let pricedDiscountAmount = discountAmount;
+  let promoOrCouponDiscountVnd = 0;
   if (state.donationCouponValid) {
     const waiver = nightlyRates.length ? Math.min(...nightlyRates) : nightlyPrice;
     const cut = Math.min(Math.max(0, Math.round(waiver)), Math.max(0, stayTotal));
     stayTotal -= cut;
     pricedDiscountAmount += cut;
+    promoOrCouponDiscountVnd = cut;
   } else if (state.promoCodeValid) {
     const cut = Math.min(Math.max(0, Math.round(state.promoDiscountVnd || 0)), Math.max(0, stayTotal));
     stayTotal -= cut;
     pricedDiscountAmount += cut;
+    promoOrCouponDiscountVnd = cut;
   }
   const nightlyRateAfterDiscount = nights > 0 ? Math.round(stayTotal / nights) : 0;
 
@@ -1027,6 +1031,8 @@ function calculateBedPricingPreview(bedDetails) {
     hasVariableNightlyRates,
     subtotal,
     discountAmount: pricedDiscountAmount,
+    stayDiscountAmountOnly: discountAmount,
+    promoOrCouponDiscountVnd,
     depositAmount,
     stayTotal,
     nightlyRateAfterDiscount,
@@ -1069,18 +1075,30 @@ function updatePriceSummary(pricing) {
   }
 
   els.priceSummary.textContent = window.t("totalAfterDiscount", { price: formatCurrencyVnd(pricing.stayTotal) });
+  const stayOnlyDiscount = Math.max(0, Math.round(Number(pricing.stayDiscountAmountOnly) || 0));
+  const promoDiscount = Math.max(0, Math.round(Number(pricing.promoOrCouponDiscountVnd) || 0));
   const rows = [
     { label: window.t("totalNights"), value: `${pricing.nights} ${localStorage.getItem("cozoroGuestLanguage") === "vi" ? "đêm" : (pricing.nights === 1 ? "night" : "nights")}` },
-    { label: window.t("totalPrice"), value: formatCurrencyVnd(pricing.subtotal) },
-    {
-      label: pricing.discountPercent > 0
-        ? window.t("discountBonus")
-        : window.t("discount"),
-      value: pricing.discountPercent > 0 ? `-${formatCurrencyVnd(pricing.discountAmount)}` : formatCurrencyVnd(0)
-    },
+    { label: window.t("totalPrice"), value: formatCurrencyVnd(pricing.subtotal) }
+  ];
+  if (stayOnlyDiscount > 0) {
+    rows.push({
+      label: pricing.discountPercent > 0 ? window.t("discountBonus") : window.t("discount"),
+      value: `-${formatCurrencyVnd(stayOnlyDiscount)}`
+    });
+  } else if (promoDiscount <= 0) {
+    rows.push({ label: window.t("discount"), value: formatCurrencyVnd(0) });
+  }
+  if (promoDiscount > 0) {
+    rows.push({
+      label: state.donationCouponValid ? window.t("partnershipDiscount") : window.t("promoDiscount"),
+      value: `-${formatCurrencyVnd(promoDiscount)}`
+    });
+  }
+  rows.push(
     { label: window.t("totalAfterDiscount", { price: "" }).replace(":", "").trim(), value: formatCurrencyVnd(pricing.stayTotal) },
     { label: window.t("nightlyRateAfterDiscount"), value: `${formatCurrencyVnd(pricing.nightlyRateAfterDiscount)}/${localStorage.getItem("cozoroGuestLanguage") === "vi" ? "đêm" : "night"}` }
-  ];
+  );
 
   els.priceDetails.innerHTML = rows.map((row) => `
     <div class="price-breakdown-row">
@@ -1523,7 +1541,7 @@ function renderRooms() {
           <span class="bed-chip-breakdown">
             <span class="bed-chip-breakdown-row"><span>Total nights</span><strong>${bedPricing.nights}</strong></span>
             <span class="bed-chip-breakdown-row"><span>Total price</span><strong>${formatCurrencyVnd(bedPricing.subtotal)}</strong></span>
-            <span class="bed-chip-breakdown-row"><span>Discount</span><strong>${bedPricing.discountPercent > 0 ? `-${formatCurrencyVnd(bedPricing.discountAmount)}` : formatCurrencyVnd(0)}</strong></span>
+            <span class="bed-chip-breakdown-row"><span>Discount</span><strong>${bedPricing.discountAmount > 0 ? `-${formatCurrencyVnd(bedPricing.discountAmount)}` : formatCurrencyVnd(0)}</strong></span>
             <span class="bed-chip-breakdown-row"><span>After discount</span><strong>${formatCurrencyVnd(bedPricing.stayTotal)}</strong></span>
             <span class="bed-chip-breakdown-row"><span>Nightly after discount</span><strong>${formatCurrencyVnd(bedPricing.nightlyRateAfterDiscount)}</strong></span>
           </span>
@@ -1540,6 +1558,9 @@ function renderRooms() {
           updatePriceSummary(calculatePricingPreview());
           renderRooms();
           updateWizardUi();
+          if (els.promoCode && String(els.promoCode.value || "").trim()) {
+            void refreshPromoCode();
+          }
         });
       }
       bedsWrap.appendChild(button);
@@ -1775,6 +1796,9 @@ els.cancellationPolicy.addEventListener("change", () => {
   scheduleRecentGuestProfileSave();
   updatePriceSummary(calculatePricingPreview());
   renderRooms();
+  if (els.promoCode && String(els.promoCode.value || "").trim()) {
+    void refreshPromoCode();
+  }
 });
 els.notes.addEventListener("input", () => scheduleRecentGuestProfileSave());
 els.isVietnamese.addEventListener("change", () => {
@@ -1856,9 +1880,13 @@ async function refreshDonationCoupon() {
 }
 
 async function refreshPromoCode() {
+  const requestId = ++promoQuoteRequestId;
   const code = els.promoCode ? String(els.promoCode.value || "").trim() : "";
   const donationCode = els.donationCouponCode ? String(els.donationCouponCode.value || "").trim() : "";
+  const isLatestQuote = () => requestId === promoQuoteRequestId;
+
   if (!code) {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = "";
@@ -1867,6 +1895,7 @@ async function refreshPromoCode() {
     return;
   }
   if (donationCode) {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = window.t("promoOrDonationOnly");
@@ -1875,7 +1904,9 @@ async function refreshPromoCode() {
     return;
   }
   try {
-    const bed = state.selectedBed;
+    const bed = getSelectedBedDetails();
+    const quotedBedNumber = bed?.bedNumber ?? state.selectedBed ?? null;
+    const quotedCode = code;
     const priorValid = state.promoCodeValid;
     const priorDiscount = state.promoDiscountVnd;
     state.promoCodeValid = false;
@@ -1886,7 +1917,9 @@ async function refreshPromoCode() {
     const nights = Number(preview?.nights || 0);
     const nightlyRates = Array.isArray(bed?.nightlyPrices)
       ? bed.nightlyPrices.map((entry) => Number(entry?.nightlyPrice ?? entry)).filter((rate) => Number.isFinite(rate) && rate > 0)
-      : [];
+      : bed?.nightlyPrice
+        ? [Number(bed.nightlyPrice)]
+        : [];
     const response = await fetch("/api/promo-code/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1894,24 +1927,29 @@ async function refreshPromoCode() {
         code,
         nights,
         branchId: state.branchId,
-        bedNumber: bed?.bedNumber,
+        bedNumber: quotedBedNumber ?? undefined,
         nightlyRates,
         staySubtotalVnd: preview ? Math.max(0, Math.round(preview.stayTotal)) : undefined
       })
     });
     const data = await response.json().catch(() => ({}));
+    if (!isLatestQuote()) return;
+    const currentCode = els.promoCode ? String(els.promoCode.value || "").trim() : "";
+    if (currentCode !== quotedCode || state.selectedBed !== quotedBedNumber) return;
     state.promoCodeValid = response.ok && data.ok === true && Number(data.discountVnd) > 0;
     state.promoDiscountVnd = state.promoCodeValid ? Math.max(0, Number(data.discountVnd) || 0) : 0;
     if (els.promoCodeStatus) {
       els.promoCodeStatus.textContent = state.promoCodeValid
-        ? window.t("promoCodeValid")
+        ? window.t("promoCodeValidWithAmount", { amount: formatCurrencyVnd(state.promoDiscountVnd) })
         : data.error || window.t("promoCodeInvalid");
     }
   } catch {
+    if (!isLatestQuote()) return;
     state.promoCodeValid = false;
     state.promoDiscountVnd = 0;
     if (els.promoCodeStatus) els.promoCodeStatus.textContent = window.t("promoCodeInvalid");
   }
+  if (!isLatestQuote()) return;
   renderRooms();
   updatePriceSummary(calculatePricingPreview());
 }
