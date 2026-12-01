@@ -85,8 +85,12 @@
           <h1 id="siteTitle" data-i18n="siteTitle">Cheap hostel bunk bed and low-cost stay in Ho Chi Minh City, Vietnam</h1>
           <p data-i18n="heroDescription">Book a hostel bunk bed, budget shared stay, or low-cost travel accommodation in Sai Gon with direct booking, smart self-service, and secure online checkout.</p>
           <div class="hero-auth-actions">
-            <a class="hero-login-link" href="/manage-booking.html" data-i18n="heroLoginLink">Log in to manage your booking</a>
-            <p class="hero-login-note" data-i18n="heroLoginNote">Already have a Cozoro account? Use Log in above to view or change a booking. To book again with saved details, continue the steps below and sign in at Step 4.</p>
+            <button id="heroLoginBtn" type="button" class="hero-login-link" data-i18n="heroLoginLink">Log in</button>
+            <div id="heroSignedIn" class="hero-signed-in hidden">
+              <p id="heroSignedInLabel" class="hero-login-note"></p>
+              <button id="heroLogoutBtn" type="button" class="secondary-btn" data-i18n="logOut">Log out</button>
+            </div>
+            <p id="heroLoginHint" class="hero-login-note" data-i18n="heroLoginNote">Already registered? Log in once, then book again without verifying email again.</p>
           </div>
           <div class="hero-pills">
             <span data-i18n="heroPill1">Hostel in Ho Chi Minh City</span>
@@ -97,10 +101,10 @@
         <aside class="hero-card">
           <div class="hero-card-label" data-i18n="howItWorks">How it works</div>
           <ol>
-            <li data-i18n="step1How">Tell us your nationality and sex</li>
-            <li data-i18n="step2How">Choose dates and an eligible branch</li>
+            <li data-i18n="step1How">Log in if you already have an account</li>
+            <li data-i18n="step2How">Choose nationality, dates, and branch</li>
             <li data-i18n="step3How">Pick an available bed</li>
-            <li data-i18n="step4How">Sign in or create an account, then pay</li>
+            <li data-i18n="step4How">Pay — returning guests skip re-verification</li>
           </ol>
           <div class="translate-pane notranslate" data-language-switcher>
             <label class="translate-label">
@@ -117,6 +121,45 @@
     </header>
 
     <main class="layout">
+      <section id="loginCard" class="card wide login-card hidden">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow" data-i18n="loginEyebrow">Account</p>
+            <h2 data-i18n="loginHeading">Log in</h2>
+            <p class="section-note" data-i18n="loginNote">Use the email and password from your previous hostel booking.</p>
+          </div>
+        </div>
+        <div class="auth-grid">
+          <label>
+            <span data-i18n="emailAddress">Email address</span>
+            <input id="loginEmail" type="email" autocomplete="email" placeholder="name@example.com" />
+          </label>
+          <label>
+            <span data-i18n="password">Password</span>
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your password" data-i18n-placeholder="signInPasswordPlaceholder" />
+          </label>
+          <div class="auth-actions">
+            <button id="loginSubmitBtn" type="button" data-i18n="heroLoginLink">Log in</button>
+          </div>
+        </div>
+        <p id="loginStatus" class="status-message"></p>
+      </section>
+
+      <section id="myBookingsCard" class="card wide my-bookings-card hidden">
+        <div class="section-head my-bookings-head">
+          <div>
+            <p class="eyebrow" data-i18n="myBookingsEyebrow">Your stays</p>
+            <h2 data-i18n="myBookingsHeading">Previous bookings</h2>
+            <p id="myBookingsSummary" class="section-note" data-i18n="myBookingsCollapsedNote">Collapsed by default. Open to review past or upcoming stays, then continue below to book again.</p>
+          </div>
+          <button id="myBookingsToggle" type="button" class="secondary-btn" data-i18n="myBookingsShow">Show bookings</button>
+        </div>
+        <div id="myBookingsBody" class="my-bookings-body hidden">
+          <div id="myBookingsList" class="my-bookings-list"></div>
+          <p class="section-note"><a href="/manage-booking.html" data-i18n="manageBookingInline">Manage or change a booking</a></p>
+        </div>
+      </section>
+
       <section class="card wide wizard-card">
         <div class="section-head">
           <div>
@@ -283,8 +326,8 @@
         <div class="section-head">
           <div>
             <p class="eyebrow" data-i18n="step4Eyebrow">Step 4</p>
-            <h2 data-i18n="createAccount">Sign in or create your account</h2>
-            <p class="section-note" data-i18n="step4Note">If you already have an account, sign in with your email and password below. New guests verify email first, then create a password.</p>
+            <h2 data-i18n="createAccount">Create your account</h2>
+            <p class="section-note" data-i18n="step4Note">New guests verify email once, then create a password. If you already have an account, use Log in at the top instead.</p>
           </div>
         </div>
 
@@ -297,46 +340,15 @@
             Website
             <input id="authWebsite" type="text" tabindex="-1" autocomplete="off" />
           </label>
-        </div>
-
-        <div id="signInPanel" class="auth-panel">
-          <div class="section-head account-head">
-            <div>
-              <h3 data-i18n="returningGuestTitle">Already have an account?</h3>
-              <p class="section-note" data-i18n="returningGuestNote">Sign in here to reuse saved details and continue booking.</p>
-              <p class="section-note"><a href="/manage-booking.html" data-i18n="manageBookingInline">Manage an existing booking</a></p>
-            </div>
+          <div class="auth-actions">
+            <button id="sendCodeBtn" type="button" data-i18n="sendVerificationCode">Send verification code</button>
           </div>
-          <div class="auth-grid">
-            <label>
-              <span data-i18n="password">Password</span>
-              <input id="signInPassword" type="password" autocomplete="current-password" placeholder="Your password" data-i18n-placeholder="signInPasswordPlaceholder" />
-            </label>
-            <div class="auth-actions">
-              <button id="passwordLoginBtn" type="button" data-i18n="signInWithPassword">Sign in with password</button>
-            </div>
-          </div>
-          <p id="accountStatus" class="status-message"></p>
-        </div>
-
-        <div id="newGuestPanel" class="auth-panel auth-panel-secondary">
-          <div class="section-head account-head">
-            <div>
-              <h3 data-i18n="newGuestTitle">New guest?</h3>
-              <p class="section-note" data-i18n="newGuestNote">Verify your email with a one-time code, then create a password for next time.</p>
-            </div>
-          </div>
-          <div class="auth-grid">
-            <div class="auth-actions">
-              <button id="sendCodeBtn" type="button" class="secondary-btn" data-i18n="sendVerificationCode">Send verification code</button>
-            </div>
-            <label>
-              <span data-i18n="verificationCode">Verification code</span>
-              <input id="authCode" type="text" inputmode="numeric" placeholder="6-digit code" />
-            </label>
-            <div class="auth-actions">
-              <button id="verifyCodeBtn" type="button" class="secondary-btn" data-i18n="verifyEmail">Verify email</button>
-            </div>
+          <label>
+            <span data-i18n="verificationCode">Verification code</span>
+            <input id="authCode" type="text" inputmode="numeric" placeholder="6-digit code" />
+          </label>
+          <div class="auth-actions">
+            <button id="verifyCodeBtn" type="button" class="secondary-btn" data-i18n="verifyEmail">Verify email</button>
           </div>
         </div>
 
@@ -360,6 +372,7 @@
               <button id="createAccountBtn" type="button" data-i18n="createAccountBtn">Create account</button>
             </div>
           </div>
+          <p id="accountStatus" class="status-message"></p>
         </div>
         <p id="authStatus" class="status-message"></p>
       </section>
@@ -426,7 +439,6 @@
           <textarea id="notes" rows="4" data-i18n-placeholder="notesPlaceholder" placeholder="Arrival time, room preference, or anything the host should know."></textarea>
         </label>
         <button id="bookBtn" type="button" data-i18n="bookBtn">Pay and Book with Stripe</button>
-        <p class="section-note"><a href="/manage-booking.html" data-i18n="alreadyBooked">Already booked? Log in with your account to see or update your booking.</a></p>
       </section>
 
       <section class="card wide seo-copy-card">

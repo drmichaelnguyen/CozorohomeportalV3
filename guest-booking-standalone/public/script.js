@@ -21,7 +21,10 @@ const state = {
   recentGuestProfileLoaded: false,
   donationCouponValid: false,
   promoCodeValid: false,
-  promoDiscountVnd: 0
+  promoDiscountVnd: 0,
+  myBookings: [],
+  myBookingsExpanded: false,
+  loginCardOpen: false
 };
 
 let recentGuestProfileSaveTimer = null;
@@ -32,16 +35,27 @@ const els = {
   authCode: document.getElementById("authCode"),
   authStatus: document.getElementById("authStatus"),
   accountSetupPanel: document.getElementById("accountSetupPanel"),
-  signInPanel: document.getElementById("signInPanel"),
-  newGuestPanel: document.getElementById("newGuestPanel"),
-  signInPassword: document.getElementById("signInPassword"),
   accountPassword: document.getElementById("accountPassword"),
   accountPasswordConfirm: document.getElementById("accountPasswordConfirm"),
   accountStatus: document.getElementById("accountStatus"),
   createAccountBtn: document.getElementById("createAccountBtn"),
-  passwordLoginBtn: document.getElementById("passwordLoginBtn"),
   sendCodeBtn: document.getElementById("sendCodeBtn"),
   verifyCodeBtn: document.getElementById("verifyCodeBtn"),
+  heroLoginBtn: document.getElementById("heroLoginBtn"),
+  heroSignedIn: document.getElementById("heroSignedIn"),
+  heroSignedInLabel: document.getElementById("heroSignedInLabel"),
+  heroLogoutBtn: document.getElementById("heroLogoutBtn"),
+  heroLoginHint: document.getElementById("heroLoginHint"),
+  loginCard: document.getElementById("loginCard"),
+  loginEmail: document.getElementById("loginEmail"),
+  loginPassword: document.getElementById("loginPassword"),
+  loginSubmitBtn: document.getElementById("loginSubmitBtn"),
+  loginStatus: document.getElementById("loginStatus"),
+  myBookingsCard: document.getElementById("myBookingsCard"),
+  myBookingsToggle: document.getElementById("myBookingsToggle"),
+  myBookingsBody: document.getElementById("myBookingsBody"),
+  myBookingsList: document.getElementById("myBookingsList"),
+  myBookingsSummary: document.getElementById("myBookingsSummary"),
   siteTitle: document.getElementById("siteTitle"),
   wizardCard: document.getElementById("wizardCard"),
   stepOneCard: document.getElementById("stepOneCard"),
@@ -159,8 +173,33 @@ function setAuthMessage(messageKey, params = {}) {
 
 function setAccountMessage(messageKey, params = {}) {
   if (els.accountStatus) {
-    els.accountStatus.textContent = window.t(messageKey, params);
+    els.accountStatus.textContent = messageKey ? window.t(messageKey, params) : "";
   }
+}
+
+function setLoginStatus(messageKey, params = {}) {
+  if (!els.loginStatus) return;
+  els.loginStatus.textContent = messageKey ? window.t(messageKey, params) : "";
+}
+
+function isSignedInWithAccount() {
+  return Boolean(state.authMode === "account" && state.authToken && state.authEmail);
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatCurrencyVnd(value) {
+  return new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+    maximumFractionDigits: 0
+  }).format(Number(value) || 0);
 }
 
 function normalizeCancellationPolicy(value) {
@@ -396,6 +435,10 @@ async function loadRecentGuestProfile(options = {}) {
   } catch {
     state.recentGuestProfileLoaded = true;
   }
+
+  // Profile autofill (after Log in) can unlock nationality/sex/branch after the first
+  // availability fetch already exited early — reload beds so booking can continue.
+  await loadAvailability();
 }
 
 async function persistRecentGuestProfile() {
@@ -432,9 +475,14 @@ function getAuthEmail() {
 }
 
 function hasValidBookingSession() {
+  if (isSignedInWithAccount()) {
+    const guestEmail = String(els.guestEmail.value || "").trim().toLowerCase();
+    return !guestEmail || guestEmail === state.authEmail;
+  }
+
   const authEmail = getAuthEmail();
   return Boolean(
-    (state.authMode === "account" || state.authMode === "verification") &&
+    state.authMode === "verification" &&
     state.authToken &&
     state.authEmail &&
     authEmail &&
@@ -444,45 +492,72 @@ function hasValidBookingSession() {
 }
 
 function syncAuthUi() {
-  if (state.authEmail && !els.authEmail.value.trim()) {
+  if (state.authEmail && els.authEmail && !els.authEmail.value.trim()) {
     els.authEmail.value = state.authEmail;
   }
 
-  if (state.authEmail && !els.guestEmail.value.trim()) {
+  if (state.authEmail && els.guestEmail && !els.guestEmail.value.trim()) {
     els.guestEmail.value = state.authEmail;
+  }
+
+  if (isSignedInWithAccount() && els.guestEmail) {
+    els.guestEmail.value = state.authEmail;
+    els.guestEmail.readOnly = true;
+  } else if (els.guestEmail) {
+    els.guestEmail.readOnly = false;
   }
 
   const typedAuthEmail = getAuthEmail();
   const verified = hasValidBookingSession();
+  const signedInWithAccount = isSignedInWithAccount();
   els.bookBtn.disabled = false;
-  els.bookBtn.title = verified ? "Proceed to Stripe checkout" : "Complete email verification before booking";
-  if (verified) {
+  els.bookBtn.title = verified
+    ? window.t("bookBtnTitleVerified")
+    : window.t("bookBtnTitleUnverified");
+  if (verified && els.authCard) {
     els.authCard.classList.remove("validation-target-invalid");
   }
 
-  const signedInWithAccount = verified && state.authMode === "account";
   const needsPasswordSetup = Boolean(
-    state.authToken && state.authMode === "verification" && state.authEmail
+    !signedInWithAccount &&
+    state.authToken &&
+    state.authMode === "verification" &&
+    state.authEmail
   );
 
-  if (els.signInPanel) {
-    els.signInPanel.classList.toggle("hidden", signedInWithAccount);
-  }
-  if (els.newGuestPanel) {
-    els.newGuestPanel.classList.toggle("hidden", signedInWithAccount);
-  }
   if (els.accountSetupPanel) {
     els.accountSetupPanel.classList.toggle("hidden", !needsPasswordSetup);
+  }
+
+  if (els.heroLoginBtn) {
+    els.heroLoginBtn.classList.toggle("hidden", signedInWithAccount);
+  }
+  if (els.heroLoginHint) {
+    els.heroLoginHint.classList.toggle("hidden", signedInWithAccount);
+  }
+  if (els.heroSignedIn) {
+    els.heroSignedIn.classList.toggle("hidden", !signedInWithAccount);
+  }
+  if (els.heroSignedInLabel && signedInWithAccount) {
+    els.heroSignedInLabel.textContent = window.t("signedInAs", { email: state.authEmail });
+  }
+  if (els.loginCard) {
+    const showLoginCard = state.loginCardOpen && !signedInWithAccount;
+    els.loginCard.classList.toggle("hidden", !showLoginCard);
+  }
+  if (els.myBookingsCard) {
+    els.myBookingsCard.classList.toggle("hidden", !signedInWithAccount);
   }
 
   if (signedInWithAccount) {
     setAuthMessage("signedInAs", { email: state.authEmail });
     setAccountMessage("");
+    setLoginStatus("");
   } else if (needsPasswordSetup) {
     setAuthMessage("verifiedEmailNowBook", { email: state.authEmail });
     setAccountMessage("accountSetupMsg");
   } else if (typedAuthEmail) {
-    setAuthMessage("existingAccountHint");
+    setAuthMessage("step4AuthPrompt");
     setAccountMessage("");
   } else {
     setAuthMessage("step4AuthPrompt");
@@ -490,6 +565,7 @@ function syncAuthUi() {
   }
 
   updateWizardUi();
+  renderMyBookings();
 }
 
 function persistAuthSession(email, token, mode = "verification", options = {}) {
@@ -511,9 +587,13 @@ function clearAuthSession() {
   state.authEmail = "";
   state.authToken = "";
   state.authMode = "verification";
+  state.myBookings = [];
+  state.myBookingsExpanded = false;
+  state.loginCardOpen = false;
   localStorage.removeItem("guestBookingAuthEmail");
   localStorage.removeItem("guestBookingAuthToken");
   localStorage.removeItem("guestBookingAuthMode");
+  if (els.guestEmail) els.guestEmail.readOnly = false;
   syncAuthUi();
   updateWizardUi();
   scheduleRecentGuestProfileSave(0);
@@ -524,13 +604,19 @@ function invalidateAuthSession(options = {}) {
   const email = keepEmail ? String(state.authEmail || getAuthEmail() || "").trim().toLowerCase() : "";
   state.authToken = "";
   state.authMode = "verification";
+  state.myBookings = [];
+  state.myBookingsExpanded = false;
   localStorage.removeItem("guestBookingAuthToken");
   localStorage.removeItem("guestBookingAuthMode");
+  if (els.guestEmail) els.guestEmail.readOnly = false;
   if (email) {
     state.authEmail = email;
     localStorage.setItem("guestBookingAuthEmail", email);
     if (els.authEmail && !String(els.authEmail.value || "").trim()) {
       els.authEmail.value = email;
+    }
+    if (els.loginEmail && !String(els.loginEmail.value || "").trim()) {
+      els.loginEmail.value = email;
     }
     if (els.guestEmail && !String(els.guestEmail.value || "").trim()) {
       els.guestEmail.value = email;
@@ -670,7 +756,9 @@ function updateWizardUi() {
     els.roomsCard.classList.toggle("hidden", !wizardState.step2Ready);
   }
   if (els.authCard) {
-    els.authCard.classList.toggle("hidden", !wizardState.step3Complete);
+    // Returning signed-in guests skip Step 4 verification entirely.
+    const showAuthCard = wizardState.step3Complete && !isSignedInWithAccount();
+    els.authCard.classList.toggle("hidden", !showAuthCard);
   }
   if (els.bookingCard) {
     els.bookingCard.classList.toggle("hidden", !wizardState.step4Ready);
@@ -1221,6 +1309,7 @@ async function createGuestAccountPassword() {
     }
     persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
     await loadRecentGuestProfile({ force: true });
+    await loadMyBookings();
     els.accountPassword.value = "";
     els.accountPasswordConfirm.value = "";
     setAccountMessage("accountCreatedSignedIn");
@@ -1229,16 +1318,16 @@ async function createGuestAccountPassword() {
   }
 }
 
-async function signInWithPassword() {
-  const email = getAuthEmail();
-  const password = String((els.signInPassword && els.signInPassword.value) || "");
+async function loginWithPassword(emailInput, passwordInput, setStatusFn) {
+  const email = String(emailInput || "").trim().toLowerCase();
+  const password = String(passwordInput || "");
 
   if (!email || !password) {
-    setAccountMessage("enterEmailPassword");
-    return;
+    setStatusFn("enterEmailPassword");
+    return false;
   }
 
-  setAccountMessage("signingIn");
+  setStatusFn("signingIn");
 
   try {
     const response = await fetch("/api/guest-account/login", {
@@ -1250,14 +1339,128 @@ async function signInWithPassword() {
     if (!response.ok) {
       throw new Error(data.error || "Unable to sign in.");
     }
+    state.loginCardOpen = false;
     persistAuthSession(data.email, data.token, "account", { scheduleProfileSave: false });
     await loadRecentGuestProfile({ force: true });
-    if (els.signInPassword) els.signInPassword.value = "";
-    if (els.accountPasswordConfirm) els.accountPasswordConfirm.value = "";
-    setAccountMessage("signedInPassword");
+    await loadMyBookings();
+    setStatusFn("signedInPassword");
+    return true;
   } catch (error) {
-    setAccountMessage(error.message || window.t("unableToSignIn"));
+    setStatusFn(error.message || window.t("unableToSignIn"));
+    return false;
   }
+}
+
+async function submitHeroLogin() {
+  const email = els.loginEmail ? els.loginEmail.value : "";
+  const password = els.loginPassword ? els.loginPassword.value : "";
+  const ok = await loginWithPassword(email, password, setLoginStatus);
+  if (ok && els.loginPassword) {
+    els.loginPassword.value = "";
+  }
+  if (ok && els.stepOneCard && typeof els.stepOneCard.scrollIntoView === "function") {
+    els.stepOneCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function openLoginCard() {
+  if (isSignedInWithAccount()) return;
+  state.loginCardOpen = true;
+  if (els.loginEmail && state.authEmail && !els.loginEmail.value.trim()) {
+    els.loginEmail.value = state.authEmail;
+  }
+  syncAuthUi();
+  if (els.loginCard && typeof els.loginCard.scrollIntoView === "function") {
+    els.loginCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (els.loginEmail) els.loginEmail.focus();
+}
+
+async function loadMyBookings() {
+  if (!isSignedInWithAccount()) {
+    state.myBookings = [];
+    renderMyBookings();
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      email: state.authEmail,
+      guestAuthToken: state.authToken
+    });
+    const response = await fetch(`/api/guest-bookings?${params.toString()}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 403) {
+        invalidateAuthSession({ keepEmail: true });
+        setLoginStatus("sessionExpiredSignIn");
+      }
+      state.myBookings = [];
+      renderMyBookings();
+      return;
+    }
+    state.myBookings = Array.isArray(data.bookings) ? data.bookings : [];
+    renderMyBookings();
+  } catch {
+    state.myBookings = [];
+    renderMyBookings();
+  }
+}
+
+function renderMyBookings() {
+  if (!els.myBookingsCard || !els.myBookingsList) return;
+
+  const signedIn = isSignedInWithAccount();
+  els.myBookingsCard.classList.toggle("hidden", !signedIn);
+  if (!signedIn) {
+    els.myBookingsList.innerHTML = "";
+    return;
+  }
+
+  const count = state.myBookings.length;
+  if (els.myBookingsSummary) {
+    els.myBookingsSummary.textContent = count
+      ? window.t("myBookingsCountNote", { count })
+      : window.t("myBookingsEmptyNote");
+  }
+  if (els.myBookingsToggle) {
+    els.myBookingsToggle.textContent = state.myBookingsExpanded
+      ? window.t("myBookingsHide")
+      : window.t("myBookingsShow");
+  }
+  if (els.myBookingsBody) {
+    els.myBookingsBody.classList.toggle("hidden", !state.myBookingsExpanded);
+  }
+
+  if (!state.myBookingsExpanded) {
+    return;
+  }
+
+  if (!count) {
+    els.myBookingsList.innerHTML = `<p class="section-note">${escapeHtml(window.t("myBookingsEmptyNote"))}</p>`;
+    return;
+  }
+
+  els.myBookingsList.innerHTML = state.myBookings
+    .map((booking) => {
+      const title = `${escapeHtml(booking.branchId)} · Bed ${escapeHtml(String(booking.bedNumber))}`;
+      const dates = `${escapeHtml(booking.checkIn)} → ${escapeHtml(booking.checkOut)}`;
+      const status = escapeHtml(booking.status || "");
+      const total = formatCurrencyVnd(booking.pricing?.total || booking.amountPaid || 0);
+      return `
+        <article class="my-booking-row">
+          <div>
+            <strong>${title}</strong>
+            <div class="section-note">${dates}</div>
+          </div>
+          <div class="my-booking-meta">
+            <span>${status}</span>
+            <span>${escapeHtml(total)}</span>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
 }
 
 function updateBookingInstructions() {
@@ -1452,7 +1655,7 @@ async function bookSelectedBed() {
     checkIn: els.checkIn.value,
     checkOut: els.checkOut.value,
     guestName: els.guestName.value,
-    guestEmail: els.guestEmail.value,
+    guestEmail: isSignedInWithAccount() ? state.authEmail : els.guestEmail.value,
     bioSex: els.bioSex.value,
     guestPhone: els.guestPhone.value,
     notes: els.notes.value,
@@ -1514,7 +1717,32 @@ els.galleryNextBtn.addEventListener("click", () => advanceGallery(1));
 els.sendCodeBtn.addEventListener("click", () => void sendVerificationCode());
 els.verifyCodeBtn.addEventListener("click", () => void verifyEmailCode());
 els.createAccountBtn.addEventListener("click", () => void createGuestAccountPassword());
-els.passwordLoginBtn.addEventListener("click", () => void signInWithPassword());
+if (els.heroLoginBtn) {
+  els.heroLoginBtn.addEventListener("click", () => openLoginCard());
+}
+if (els.heroLogoutBtn) {
+  els.heroLogoutBtn.addEventListener("click", () => {
+    clearAuthSession();
+    setLoginStatus("");
+  });
+}
+if (els.loginSubmitBtn) {
+  els.loginSubmitBtn.addEventListener("click", () => void submitHeroLogin());
+}
+if (els.loginPassword) {
+  els.loginPassword.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submitHeroLogin();
+    }
+  });
+}
+if (els.myBookingsToggle) {
+  els.myBookingsToggle.addEventListener("click", () => {
+    state.myBookingsExpanded = !state.myBookingsExpanded;
+    renderMyBookings();
+  });
+}
 els.authEmail.addEventListener("input", () => {
   clearFieldInvalidState(els.authEmail);
   const current = getAuthEmail();
@@ -1711,6 +1939,9 @@ if (els.promoCode) {
   }
   await refreshAuthSessionFromServer();
   await loadRecentGuestProfile();
+  if (isSignedInWithAccount()) {
+    await loadMyBookings();
+  }
   await loadGallery();
   syncAuthUi();
   syncBranchMode();
@@ -1729,4 +1960,6 @@ window.addEventListener("languageChanged", () => {
   updateWizardUi();
   updateCancellationPolicyNote();
   updateBranchOptions();
+  syncAuthUi();
+  renderMyBookings();
 });

@@ -298,7 +298,8 @@ The main client sheet (`sheetName` in `google-sheets.ts`) has one row per contra
 
 | Version | Description |
 |---------|-------------|
-| 4.0.8 | Hostel login discoverability: hero **Log in to manage your booking** link; Step 4 separates returning-guest password sign-in from new-guest email verification. |
+| 4.0.9 | Hostel login flow: hero **Log in**; signed-in guests see collapsed previous bookings and can book again without re-verification. |
+| 4.0.8 | Hostel login discoverability: hero login CTA; Step 4 for new-guest email verification; expired sessions cleared so sign-in stays available. |
 | 4.0.7 | Hostel account linking: shared portal password store, sign-in without re-verify for existing accounts, profile autofill for repeat bookings. |
 | 4.0.6 | Stay promo codes: staff-typed codes (fixed VND / % / waive nights-months) with max uses, min stay, bed allowlist; redeemable on long-term registration and short-term hostel booking; see `docs/stay-promo-codes.md`. |
 | 4.0.5 | AI Manager answers owner replies: posting in an open AI Manager topic now gets an LLM reply inside the same thread (same language as the owner; usage feature `ai_manager_owner_chat`). |
