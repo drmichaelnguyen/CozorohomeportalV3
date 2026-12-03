@@ -42,6 +42,8 @@ When falling back to learned references:
 
 Staff can **Exclude** a bad learned photo from the Cleaning reference photos panel (sets `excludedFromReference`).
 
+Manager UI thumbnails for staff and learned references must be loaded through the portal API base (`/api-proxy/...` or `NEXT_PUBLIC_API_BASE_URL`), the same helper used for audit completion photos — not the bare `/cleaning/photos/...` path returned by the list API.
+
 ## Storage paths
 
 | Kind | Directory |
