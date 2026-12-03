@@ -298,6 +298,7 @@ The main client sheet (`sheetName` in `google-sheets.ts`) has one row per contra
 
 | Version | Description |
 |---------|-------------|
+| 4.0.12 | Cleaning reference panel: staff and learned ★4–5 thumbnails load via `/api-proxy` (same as audit completion photos) so images are viewable in the manager UI. |
 | 4.0.11 | Hostel promo codes: show promo/partnership cut in the price breakdown (was applied to total but Discount stayed 0 ₫); status shows −amount; quote uses selected bed details. |
 | 4.0.10 | Hostel static cache bust: no-cache headers + versioned JS/CSS URLs so deploys do not leave visitors on stale translations (raw i18n keys). |
 | 4.0.9 | Hostel login flow: hero **Log in**; signed-in guests see collapsed previous bookings and can book again without re-verification. |

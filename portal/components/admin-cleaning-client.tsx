@@ -1764,22 +1764,25 @@ export function AdminCleaningClient() {
               {language === "vi" ? "Chưa có ảnh mẫu cho khu vực này." : "No reference photos for this area yet."}
             </p>
           ) : (
-            referencePhotos.map((photo) => (
-              <div key={photo.id} className="w-36">
-                <a href={photo.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-slate-200">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.url} alt={photo.fileName} className="h-28 w-full object-cover" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => void removeReferencePhoto(photo.id)}
-                  disabled={referenceUploadLoading}
-                  className="mt-2 w-full rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 disabled:opacity-50"
-                >
-                  {t("removeLabel")}
-                </button>
-              </div>
-            ))
+            referencePhotos.map((photo) => {
+              const src = cleaningPhotoUrl(photo.storageName, activeEmail, "reference");
+              return (
+                <div key={photo.id} className="w-36">
+                  <a href={src} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-slate-200">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt={photo.fileName} className="h-28 w-full object-cover" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void removeReferencePhoto(photo.id)}
+                    disabled={referenceUploadLoading}
+                    className="mt-2 w-full rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 disabled:opacity-50"
+                  >
+                    {t("removeLabel")}
+                  </button>
+                </div>
+              );
+            })
           )}
         </div>
 
@@ -1790,33 +1793,36 @@ export function AdminCleaningClient() {
             {learnedReferencePhotos.length === 0 ? (
               <p className="text-sm text-slate-500">{t("cleaningNoLearnedRefs")}</p>
             ) : (
-              learnedReferencePhotos.map((photo) => (
-                <div key={photo.id} className="w-36">
-                  <a
-                    href={photo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block overflow-hidden rounded-xl ring-1 ring-amber-200"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.url} alt={photo.fileName} className="h-28 w-full object-cover" />
-                  </a>
-                  <div className="mt-1 text-[11px] text-amber-700">
-                    {photo.managerRating != null ? `★${photo.managerRating}` : "★?"}
-                    {photo.approvedAt
-                      ? ` · ${new Date(photo.approvedAt).toLocaleDateString(dateLocale)}`
-                      : ""}
+              learnedReferencePhotos.map((photo) => {
+                const src = cleaningPhotoUrl(photo.storageName, activeEmail, "completion");
+                return (
+                  <div key={photo.id} className="w-36">
+                    <a
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block overflow-hidden rounded-xl ring-1 ring-amber-200"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={photo.fileName} className="h-28 w-full object-cover" />
+                    </a>
+                    <div className="mt-1 text-[11px] text-amber-700">
+                      {photo.managerRating != null ? `★${photo.managerRating}` : "★?"}
+                      {photo.approvedAt
+                        ? ` · ${new Date(photo.approvedAt).toLocaleDateString(dateLocale)}`
+                        : ""}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void excludeLearnedReferencePhoto(photo.id)}
+                      disabled={referenceUploadLoading}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 disabled:opacity-50"
+                    >
+                      {t("cleaningExcludeLearnedRef")}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void excludeLearnedReferencePhoto(photo.id)}
-                    disabled={referenceUploadLoading}
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 disabled:opacity-50"
-                  >
-                    {t("cleaningExcludeLearnedRef")}
-                  </button>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
